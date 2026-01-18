@@ -21,6 +21,10 @@ import {
   DollarSign,
   CheckCircle,
   FileText,
+  Clock,
+  Edit2,
+  Trash2,
+  Repeat,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -29,9 +33,10 @@ import { theme } from '../styles/theme';
 
 export const PetDetailScreen = ({ route, navigation }) => {
   const { pet } = route.params;
-  const { user, refreshUser, fetchAppointments, markInvoicesPaid } = useContext(UserContext);
+  const { user, refreshUser, fetchAppointments, markInvoicesPaid, deleteAppointment, deletePetSit } = useContext(UserContext);
   const [activeTab, setActiveTab] = useState('info');
   const [appointments, setAppointments] = useState([]);
+  const [petSits, setPetSits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [paidSectionExpanded, setPaidSectionExpanded] = useState(false);
@@ -43,26 +48,102 @@ export const PetDetailScreen = ({ route, navigation }) => {
       headerBackTitle: 'Pets',
     });
     loadPetAppointments();
-  }, [pet]);
+    loadPetSits();
+  }, [pet, user?.appointments, user?.pet_sits]);
 
   const loadPetAppointments = async () => {
     setLoading(true);
-    const result = await fetchAppointments({ pet_id: pet.id });
-    if (result.success) {
-      // Filter for upcoming appointments only
-      const upcoming = result.data.filter(apt => {
-        const aptDate = new Date(apt.date || apt.start_date);
-        return aptDate >= new Date();
+
+    console.log('=== Loading appointments for pet:', pet.name, '(ID:', pet.id, ')');
+    console.log('Total user appointments:', user?.appointments?.length || 0);
+
+    // Use appointments from user context instead of fetching separately
+    if (user?.appointments) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Filter appointments for this pet
+      const petAppointments = user.appointments.filter(apt => {
+        // Filter by pet ID
+        if (apt.pet_id !== pet.id) return false;
+
+        // Skip cancelled appointments
+        if (apt.canceled) return false;
+
+        // Include all recurring appointments (they don't have an end date)
+        if (apt.recurring) return true;
+
+        // For one-time appointments, check if they're in the future
+        if (apt.appointment_date) {
+          const [year, month, day] = apt.appointment_date.split('T')[0].split('-');
+          const aptDate = new Date(year, month - 1, day);
+          return aptDate >= today;
+        }
+
+        return false;
       });
-      setAppointments(upcoming);
+
+      console.log('Found appointments for this pet:', petAppointments.length);
+      if (petAppointments.length > 0) {
+        console.log('Appointments:', petAppointments.map(apt => ({
+          id: apt.id,
+          recurring: apt.recurring,
+          date: apt.appointment_date,
+          duration: apt.duration
+        })));
+      }
+
+      // Sort by start_time
+      petAppointments.sort((a, b) => {
+        const timeA = a.start_time || '';
+        const timeB = b.start_time || '';
+        return timeA.localeCompare(timeB);
+      });
+
+      setAppointments(petAppointments);
+    } else {
+      console.log('No user appointments available');
+      setAppointments([]);
     }
+
     setLoading(false);
+  };
+
+  const loadPetSits = () => {
+    if (user?.pet_sits) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Filter pet sits for this pet
+      const petPetSits = user.pet_sits.filter(sit => {
+        // Filter by pet ID
+        if (sit.pet_id !== pet.id) return false;
+
+        // Skip cancelled pet sits
+        if (sit.canceled) return false;
+
+        // Only show current and future pet sits
+        const endDate = new Date(sit.end_date);
+        endDate.setHours(23, 59, 59, 999); // End of end date
+        return endDate >= today;
+      });
+
+      // Sort by start_date (soonest first)
+      petPetSits.sort((a, b) => {
+        return a.start_date.localeCompare(b.start_date);
+      });
+
+      setPetSits(petPetSits);
+    } else {
+      setPetSits([]);
+    }
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
     await refreshUser();
     await loadPetAppointments();
+    loadPetSits();
     setRefreshing(false);
   };
 
@@ -162,6 +243,139 @@ export const PetDetailScreen = ({ route, navigation }) => {
         },
       ]
     );
+  };
+
+  // Handle editing appointment
+  const handleEditAppointment = (appointment) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    navigation.navigate('AppointmentForm', {
+      appointment,
+      petId: pet.id,
+      mode: 'edit'
+    });
+  };
+
+  // Handle deleting appointment
+  const handleDeleteAppointment = async (appointment) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    Alert.alert(
+      'Delete Appointment',
+      `Are you sure you want to delete this appointment? This action cannot be undone.`,
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await deleteAppointment(appointment.id);
+
+            if (result.success) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert('Deleted', 'Appointment has been deleted');
+              await refreshUser();
+            } else {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert('Error', result.error || 'Failed to delete appointment');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Handle editing pet sit
+  const handleEditPetSit = (petSit) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    navigation.navigate('PetSitForm', {
+      petSit,
+      petId: pet.id,
+      mode: 'edit',
+    });
+  };
+
+  // Handle deleting pet sit
+  const handleDeletePetSit = async (petSit) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    Alert.alert(
+      'Delete Pet Sit',
+      `Are you sure you want to delete this pet sit? This action cannot be undone.`,
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await deletePetSit(petSit.id);
+
+            if (result.success) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert('Deleted', 'Pet sit has been deleted');
+              await refreshUser();
+            } else {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert('Error', result.error || 'Failed to delete pet sit');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Format time from API format
+  const formatTime = (timeString) => {
+    if (!timeString) return '';
+    try {
+      // Handle both ISO datetime and time-only formats
+      if (timeString.includes('T')) {
+        const date = new Date(timeString);
+        return date.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        });
+      }
+      // If it's just HH:MM:SS or HH:MM
+      const [hours, minutes] = timeString.split(':');
+      const date = new Date();
+      date.setHours(parseInt(hours), parseInt(minutes));
+      return date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
+    } catch {
+      return timeString;
+    }
+  };
+
+  // Get walk type display
+  const getWalkTypeDisplay = (walkType) => {
+    const types = {
+      group: 'Group Walk',
+      solo: 'Solo Walk',
+      training: 'Training',
+      sibling: 'Sibling Walk',
+    };
+    return types[walkType] || 'Walk';
+  };
+
+  // Get walk type color
+  const getWalkTypeColor = (walkType) => {
+    const colors = {
+      group: theme.colors.primary,
+      solo: theme.colors.info,
+      training: theme.colors.warning,
+      sibling: theme.colors.success,
+    };
+    return colors[walkType] || theme.colors.primary;
   };
 
   const InfoRow = ({ icon: Icon, label, value, valueColor }) => (
@@ -306,28 +520,197 @@ export const PetDetailScreen = ({ route, navigation }) => {
 
         {/* Appointments Tab */}
         {activeTab === 'appointments' && (
-          <Section title="Upcoming Appointments">
-            {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color={theme.colors.primary} />
-              </View>
-            ) : appointments.length === 0 ? (
-              <EmptyState
-                icon={Calendar}
-                title="No Appointments"
-                message="No upcoming appointments for this pet"
-              />
-            ) : (
-              appointments.slice(0, 10).map((apt, index) => (
-                <View key={index} style={styles.appointmentRow}>
-                  <Calendar size={16} color={theme.colors.textSecondary} />
-                  <Text style={styles.appointmentText}>
-                    {formatDate(apt.date || apt.start_date)} • {apt.duration || 30} min
-                  </Text>
-                </View>
-              ))
+          <>
+            <View style={styles.buttonRow}>
+              <TouchableOpacity
+                style={[styles.newAppointmentButton, { flex: 1, marginRight: theme.spacing.sm }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  navigation.navigate('AppointmentForm', { petId: pet.id, mode: 'create' });
+                }}
+              >
+                <Calendar size={20} color={theme.colors.surface} />
+                <Text style={styles.newAppointmentButtonText}>New Walk</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.newAppointmentButton, styles.newPetSitButton, { flex: 1 }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  navigation.navigate('PetSitForm', { petId: pet.id, mode: 'create' });
+                }}
+              >
+                <Dog size={20} color={theme.colors.surface} />
+                <Text style={styles.newAppointmentButtonText}>New Pet Sit</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Pet Sits Section */}
+            {petSits.length > 0 && (
+              <Section title="Pet Sits">
+                {petSits.map((petSit, index) => (
+                  <View key={petSit.id || index} style={styles.petSitCard}>
+                    <View style={[styles.appointmentTypeIndicator, { backgroundColor: theme.colors.warning }]} />
+
+                    <View style={styles.appointmentContent}>
+                      {/* Header */}
+                      <View style={styles.appointmentHeader}>
+                        <View style={styles.appointmentTypeContainer}>
+                          <Dog size={16} color={theme.colors.warning} />
+                          <Text style={[styles.appointmentTypeBadge, { color: theme.colors.warning }]}>
+                            Pet Sit
+                          </Text>
+                        </View>
+                      </View>
+
+                      {/* Date Range */}
+                      <View style={styles.appointmentDetails}>
+                        <View style={styles.appointmentDetailRow}>
+                          <Calendar size={16} color={theme.colors.textSecondary} />
+                          <Text style={styles.appointmentDetailText}>
+                            {formatDate(petSit.start_date)} - {formatDate(petSit.end_date)}
+                          </Text>
+                        </View>
+
+                        <View style={styles.appointmentDetailRow}>
+                          <DollarSign size={16} color={theme.colors.textSecondary} />
+                          <Text style={styles.appointmentDetailText}>
+                            ${petSit.daily_rate}/day
+                          </Text>
+                        </View>
+
+                        {petSit.description && (
+                          <View style={styles.appointmentDetailRow}>
+                            <FileText size={16} color={theme.colors.textSecondary} />
+                            <Text style={styles.appointmentDetailText} numberOfLines={2}>
+                              {petSit.description}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      {/* Actions */}
+                      <View style={styles.appointmentActions}>
+                        <TouchableOpacity
+                          style={styles.appointmentActionButton}
+                          onPress={() => handleEditPetSit(petSit)}
+                        >
+                          <Edit2 size={18} color={theme.colors.warning} />
+                          <Text style={styles.appointmentActionText}>Edit</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.appointmentActionButton, styles.appointmentDeleteButton]}
+                          onPress={() => handleDeletePetSit(petSit)}
+                        >
+                          <Trash2 size={18} color={theme.colors.error} />
+                          <Text style={[styles.appointmentActionText, styles.appointmentDeleteText]}>Delete</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+              </Section>
             )}
-          </Section>
+
+            <Section title="Upcoming Appointments">
+              {loading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color={theme.colors.primary} />
+                </View>
+              ) : appointments.length === 0 ? (
+                <EmptyState
+                  icon={Calendar}
+                  title="No Appointments"
+                  message="No upcoming appointments for this pet"
+                />
+              ) : (
+                appointments.map((apt, index) => {
+                  const walkTypeColor = getWalkTypeColor(apt.walk_type);
+
+                  return (
+                    <View key={apt.id || index} style={styles.appointmentCard}>
+                      {/* Type Indicator */}
+                      <View style={[styles.appointmentTypeIndicator, { backgroundColor: walkTypeColor }]} />
+
+                      <View style={styles.appointmentContent}>
+                        {/* Header */}
+                        <View style={styles.appointmentHeader}>
+                          <View style={styles.appointmentTypeContainer}>
+                            {apt.recurring ? (
+                              <Repeat size={16} color={theme.colors.primary} />
+                            ) : (
+                              <Calendar size={16} color={theme.colors.primary} />
+                            )}
+                            <Text style={[styles.appointmentTypeBadge, { color: walkTypeColor }]}>
+                              {getWalkTypeDisplay(apt.walk_type)}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Schedule Info */}
+                        <View style={styles.appointmentDetails}>
+                          {apt.recurring ? (
+                            <View style={styles.appointmentDetailRow}>
+                              <Repeat size={16} color={theme.colors.textSecondary} />
+                              <Text style={styles.appointmentDetailText}>
+                                {(() => {
+                                  const days = [];
+                                  if (apt.monday) days.push('Mon');
+                                  if (apt.tuesday) days.push('Tue');
+                                  if (apt.wednesday) days.push('Wed');
+                                  if (apt.thursday) days.push('Thu');
+                                  if (apt.friday) days.push('Fri');
+                                  if (apt.saturday) days.push('Sat');
+                                  if (apt.sunday) days.push('Sun');
+                                  return `Recurring: ${days.join(', ')}`;
+                                })()}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View style={styles.appointmentDetailRow}>
+                              <Calendar size={16} color={theme.colors.textSecondary} />
+                              <Text style={styles.appointmentDetailText}>
+                                {formatDate(apt.appointment_date)}
+                              </Text>
+                            </View>
+                          )}
+
+                          <View style={styles.appointmentDetailRow}>
+                            <Clock size={16} color={theme.colors.textSecondary} />
+                            <Text style={styles.appointmentDetailText}>
+                              {formatTime(apt.start_time)} - {formatTime(apt.end_time)} ({apt.duration} min)
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Actions */}
+                        <View style={styles.appointmentActions}>
+                          <TouchableOpacity
+                            style={styles.appointmentActionButton}
+                            onPress={() => handleEditAppointment(apt)}
+                          >
+                            <Edit2 size={18} color={theme.colors.primary} />
+                            <Text style={styles.appointmentActionText}>Edit</Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[styles.appointmentActionButton, styles.appointmentDeleteButton]}
+                            onPress={() => handleDeleteAppointment(apt)}
+                          >
+                            <Trash2 size={18} color={theme.colors.error} />
+                            <Text style={[styles.appointmentActionText, styles.appointmentDeleteText]}>
+                              Delete
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </Section>
+          </>
         )}
 
         {/* Invoices Tab */}
@@ -622,6 +1005,75 @@ const styles = StyleSheet.create({
     fontFamily: 'Montserrat-Regular',
     color: theme.colors.text,
   },
+  appointmentCard: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.lg,
+    marginBottom: theme.spacing.md,
+    ...theme.shadows.sm,
+    overflow: 'hidden',
+  },
+  appointmentTypeIndicator: {
+    width: 4,
+  },
+  appointmentContent: {
+    flex: 1,
+    padding: theme.spacing.md,
+  },
+  appointmentHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing.sm,
+  },
+  appointmentTypeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+  },
+  appointmentTypeBadge: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-SemiBold',
+  },
+  appointmentDetails: {
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.md,
+  },
+  appointmentDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  appointmentDetailText: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-Regular',
+    color: theme.colors.textSecondary,
+    flex: 1,
+  },
+  appointmentActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    paddingTop: theme.spacing.sm,
+  },
+  appointmentActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+    paddingVertical: theme.spacing.xs,
+  },
+  appointmentActionText: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-Medium',
+    color: theme.colors.primary,
+  },
+  appointmentDeleteButton: {
+    marginLeft: 'auto',
+  },
+  appointmentDeleteText: {
+    color: theme.colors.error,
+  },
   invoiceCard: {
     backgroundColor: theme.colors.background,
     borderRadius: theme.borderRadius.md,
@@ -720,5 +1172,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Montserrat-SemiBold',
     color: theme.colors.success,
+  },
+  newAppointmentButton: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+    ...theme.shadows.md,
+  },
+  newAppointmentButtonText: {
+    color: theme.colors.surface,
+    fontSize: 16,
+    fontFamily: 'Montserrat-SemiBold',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
+  newPetSitButton: {
+    backgroundColor: theme.colors.warning,
+  },
+  petSitCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.lg,
+    marginBottom: theme.spacing.md,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    ...theme.shadows.sm,
   },
 });

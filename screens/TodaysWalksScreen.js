@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CommonActions } from '@react-navigation/native';
 import { Calendar } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -18,17 +19,19 @@ import { TabBar } from '../components/TabBar';
 import { theme } from '../styles/theme';
 
 export const TodaysWalksScreen = ({ navigation }) => {
-  const { user, refreshUser, completeWalk, cancelWalk, fetchEarnings, earnings } = useContext(UserContext);
+  const { user, refreshUser, completeWalk, cancelWalk, deleteAppointment, deletePetSit, fetchEarnings, earnings } = useContext(UserContext);
   const insets = useSafeAreaInsets();
   const [walks, setWalks] = useState([]);
+  const [petSits, setPetSits] = useState([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [todayEarnings, setTodayEarnings] = useState(0);
 
   useEffect(() => {
     filterTodaysWalks();
+    filterTodaysPetSits();
     loadEarnings();
-  }, [user?.appointments]);
+  }, [user?.appointments, user?.pet_sits]);
 
   // Check if recurring appointment occurs on specific day
   const isRecurringOnDate = (appointment, date) => {
@@ -110,6 +113,29 @@ export const TodaysWalksScreen = ({ navigation }) => {
     setTodayEarnings(totalEarnings);
   };
 
+  // Filter pet sits active today
+  const filterTodaysPetSits = () => {
+    if (!user?.pet_sits) {
+      setPetSits([]);
+      return;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    const todaysPetSits = user.pet_sits.filter(petSit => {
+      // Skip canceled pet sits
+      if (petSit.canceled) return false;
+
+      // Check if today falls within the pet sit date range
+      const startDate = petSit.start_date;
+      const endDate = petSit.end_date;
+
+      return today >= startDate && today <= endDate;
+    });
+
+    setPetSits(todaysPetSits);
+  };
+
   const loadEarnings = async () => {
     const today = new Date();
     await fetchEarnings({
@@ -189,6 +215,46 @@ export const TodaysWalksScreen = ({ navigation }) => {
     );
   };
 
+  const handleEditAppointment = (appointment) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    navigation.navigate('AppointmentForm', {
+      appointment,
+      petId: appointment.pet_id,
+      mode: 'edit'
+    });
+  };
+
+  const handleDeleteAppointment = async (appointment) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    Alert.alert(
+      'Delete Appointment',
+      `Are you sure you want to delete this appointment for ${appointment.pet?.name || 'this pet'}? This action cannot be undone.`,
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await deleteAppointment(appointment.id);
+
+            if (result.success) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert('Deleted', 'Appointment has been deleted');
+              await handleRefresh();
+            } else {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert('Error', result.error || 'Failed to delete appointment');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const formatCurrency = (amount) => {
     if (!amount) return '$0.00';
     return `$${amount.toFixed(2)}`;
@@ -215,7 +281,15 @@ export const TodaysWalksScreen = ({ navigation }) => {
   }
 
   const handleNavigate = (screenName) => {
-    navigation.navigate(screenName);
+    if (screenName === 'Today') {
+      return;
+    }
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: screenName }],
+      })
+    );
   };
 
   return (
@@ -233,33 +307,69 @@ export const TodaysWalksScreen = ({ navigation }) => {
             <Text style={styles.earningsValue}>{formatCurrency(todayEarnings)}</Text>
           </View>
           <View style={styles.earningsItem}>
-            <Text style={styles.earningsLabel}>Walks Today</Text>
+            <Text style={styles.earningsLabel}>Walks</Text>
             <Text style={styles.earningsValue}>{walks.length}</Text>
+          </View>
+          <View style={styles.earningsItem}>
+            <Text style={styles.earningsLabel}>Pet Sits</Text>
+            <Text style={styles.earningsValue}>{petSits.length}</Text>
           </View>
         </View>
       </View>
 
-      {walks.length === 0 ? (
+      {walks.length === 0 && petSits.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          title="No walks scheduled today"
-          message="Enjoy your day off! Your scheduled walks will appear here."
+          title="No activities scheduled today"
+          message="Enjoy your day off! Your scheduled walks and pet sits will appear here."
         />
       ) : (
         <FlatList
-          data={walks}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => (
-            <WalkCard
-              appointment={item}
-              userInvoices={user?.invoices}
-              onComplete={() => handleCompleteWalk(item)}
-              onCancel={() => handleCancelWalk(item)}
-              onPress={() => {
-                // Could navigate to walk details screen if needed
-              }}
-            />
-          )}
+          data={[
+            ...petSits.map(sit => ({ type: 'petSit', data: sit })),
+            ...walks.map(walk => ({ type: 'walk', data: walk }))
+          ]}
+          keyExtractor={(item, index) => `${item.type}-${item.data.id}-${index}`}
+          renderItem={({ item }) => {
+            if (item.type === 'petSit') {
+              const petSit = item.data;
+              return (
+                <View style={styles.petSitCard}>
+                  <View style={styles.petSitHeader}>
+                    <View>
+                      <Text style={styles.petSitTitle}>{petSit.pet_name || petSit.pet?.name || 'Unknown Pet'}</Text>
+                      <Text style={styles.petSitSubtitle}>Pet Sit Day</Text>
+                      <Text style={styles.petSitDateRange}>
+                        {petSit.start_date} to {petSit.end_date}
+                      </Text>
+                      {petSit.description && (
+                        <Text style={styles.petSitDescription}>{petSit.description}</Text>
+                      )}
+                    </View>
+                    <View style={styles.petSitRate}>
+                      <Text style={styles.petSitRateLabel}>Daily Rate</Text>
+                      <Text style={styles.petSitRateValue}>${petSit.daily_rate}</Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            }
+
+            // Regular walk
+            return (
+              <WalkCard
+                appointment={item.data}
+                userInvoices={user?.invoices}
+                onComplete={() => handleCompleteWalk(item.data)}
+                onCancel={() => handleCancelWalk(item.data)}
+                onEdit={() => handleEditAppointment(item.data)}
+                onDelete={() => handleDeleteAppointment(item.data)}
+                onPress={() => {
+                  // Could navigate to walk details screen if needed
+                }}
+              />
+            );
+          }}
           contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl
@@ -336,5 +446,58 @@ const styles = StyleSheet.create({
   list: {
     padding: theme.spacing.lg,
     paddingTop: 0,
+  },
+  petSitCard: {
+    backgroundColor: `${theme.colors.warning}15`,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    borderLeftWidth: 4,
+    borderLeftColor: theme.colors.warning,
+    ...theme.shadows.sm,
+  },
+  petSitHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  petSitTitle: {
+    fontSize: 18,
+    fontFamily: 'Montserrat-SemiBold',
+    color: theme.colors.text,
+    marginBottom: theme.spacing.xs,
+  },
+  petSitSubtitle: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-Medium',
+    color: theme.colors.warning,
+    marginBottom: theme.spacing.xs,
+  },
+  petSitDateRange: {
+    fontSize: 12,
+    fontFamily: 'Montserrat-Regular',
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing.xs,
+  },
+  petSitDescription: {
+    fontSize: 12,
+    fontFamily: 'Montserrat-Regular',
+    color: theme.colors.textSecondary,
+    fontStyle: 'italic',
+    marginTop: theme.spacing.xs,
+  },
+  petSitRate: {
+    alignItems: 'flex-end',
+  },
+  petSitRateLabel: {
+    fontSize: 12,
+    fontFamily: 'Montserrat-Regular',
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing.xs,
+  },
+  petSitRateValue: {
+    fontSize: 20,
+    fontFamily: 'Montserrat-Bold',
+    color: theme.colors.warning,
   },
 });

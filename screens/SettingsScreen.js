@@ -8,6 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CommonActions } from '@react-navigation/native';
 import { LogOut, Bell, Info, ChevronRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -21,7 +22,15 @@ export const SettingsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
 
   const handleNavigate = (screenName) => {
-    navigation.navigate(screenName);
+    if (screenName === 'Settings') {
+      return;
+    }
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: screenName }],
+      })
+    );
   };
 
   const handleLogout = () => {

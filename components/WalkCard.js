@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Clock, MapPin, DollarSign, CheckCircle, XCircle } from 'lucide-react-native';
+import { Clock, MapPin, DollarSign, CheckCircle, XCircle, Edit2, Trash2 } from 'lucide-react-native';
 import { theme } from '../styles/theme';
 
-export const WalkCard = ({ appointment, onComplete, onCancel, onPress, userInvoices }) => {
+export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, onPress, userInvoices }) => {
   // Check if walk is completed (has invoice for today)
   const today = new Date().toISOString().split('T')[0];
   const todayInvoice = userInvoices?.find(invoice => {
@@ -160,6 +160,33 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onPress, userInvoi
             )}
           </View>
         )}
+
+        {/* Edit/Delete Buttons - always visible */}
+        {(onEdit || onDelete) && (
+          <View style={styles.manageActions}>
+            {onEdit && (
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={onEdit}
+                activeOpacity={0.7}
+              >
+                <Edit2 size={18} color={theme.colors.primary} />
+                <Text style={styles.iconButtonText}>Edit</Text>
+              </TouchableOpacity>
+            )}
+
+            {onDelete && (
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={onDelete}
+                activeOpacity={0.7}
+              >
+                <Trash2 size={18} color={theme.colors.error} />
+                <Text style={[styles.iconButtonText, { color: theme.colors.error }]}>Delete</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -281,5 +308,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Montserrat-SemiBold',
     color: theme.colors.error,
+  },
+  manageActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    marginTop: theme.spacing.sm,
+  },
+  iconButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+    paddingVertical: theme.spacing.xs,
+  },
+  iconButtonText: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-Medium',
+    color: theme.colors.primary,
   },
 });

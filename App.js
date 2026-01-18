@@ -19,6 +19,8 @@ import { PetDetailScreen } from './screens/PetDetailScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { EarningsScreen } from './screens/EarningsScreen';
+import { AppointmentFormScreen } from './screens/AppointmentFormScreen';
+import { PetSitFormScreen } from './screens/PetSitFormScreen';
 
 // Keep splash screen visible while loading
 SplashScreen.preventAutoHideAsync();
@@ -113,9 +115,27 @@ function AppNavigator() {
       ) : (
         // App Stack
         <>
-          <Stack.Screen name="Dashboard" component={DashboardScreen} />
-          <Stack.Screen name="Today" component={TodaysWalksScreen} />
-          <Stack.Screen name="Pets" component={PetsScreen} />
+          <Stack.Screen
+            name="Dashboard"
+            component={DashboardScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="Today"
+            component={TodaysWalksScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="Pets"
+            component={PetsScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
           <Stack.Screen
             name="PetDetail"
             component={PetDetailScreen}
@@ -123,19 +143,55 @@ function AppNavigator() {
               headerShown: true,
               title: 'Pet Details',
               headerBackTitle: 'Pets',
+              headerBackVisible: true,
               animation: 'slide_from_right',
               gestureEnabled: true,
             }}
           />
-          <Stack.Screen name="Profile" component={ProfileScreen} />
-          <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen
+            name="Profile"
+            component={ProfileScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="Settings"
+            component={SettingsScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
           <Stack.Screen
             name="Earnings"
             component={EarningsScreen}
             options={{
               headerShown: true,
               title: 'Earnings',
-              headerBackTitle: 'Profile',
+              headerBackTitle: 'Back',
+              animation: 'slide_from_right',
+              gestureEnabled: true,
+              headerBackVisible: true,
+            }}
+          />
+          <Stack.Screen
+            name="AppointmentForm"
+            component={AppointmentFormScreen}
+            options={{
+              headerShown: true,
+              title: 'Appointment',
+              headerBackTitle: 'Back',
+              animation: 'slide_from_right',
+              gestureEnabled: true,
+            }}
+          />
+          <Stack.Screen
+            name="PetSitForm"
+            component={PetSitFormScreen}
+            options={{
+              headerShown: true,
+              title: 'Pet Sit',
+              headerBackTitle: 'Back',
               animation: 'slide_from_right',
               gestureEnabled: true,
             }}

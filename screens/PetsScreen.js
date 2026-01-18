@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CommonActions } from '@react-navigation/native';
 import { Dog } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -45,7 +46,17 @@ export const PetsScreen = ({ navigation }) => {
   };
 
   const handleNavigate = (screenName) => {
-    navigation.navigate(screenName);
+    if (screenName === 'Pets') {
+      // Already on Pets, do nothing
+      return;
+    }
+    // Reset navigation to the target screen to ensure clean stack
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: screenName }],
+      })
+    );
   };
 
   const handleFilterChange = (newFilter) => {

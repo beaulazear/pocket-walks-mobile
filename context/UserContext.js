@@ -476,6 +476,304 @@ export const UserProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Create a new appointment
+   * @param {object} appointmentData - Appointment details
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const createAppointment = async (appointmentData) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/appointments`,
+        user.token,
+        {
+          method: 'POST',
+          body: JSON.stringify(appointmentData),
+        }
+      );
+
+      // Refresh user data to get updated appointments
+      await refreshUser();
+
+      logger.info('Appointment created successfully');
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to create appointment:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      // Extract error messages from response
+      let errorMessage = handleApiError(error);
+      if (error.data?.errors && Array.isArray(error.data.errors)) {
+        errorMessage = error.data.errors.join(', ');
+      }
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  };
+
+  /**
+   * Update an existing appointment
+   * @param {number} appointmentId - ID of the appointment to update
+   * @param {object} updates - Fields to update
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const updateAppointment = async (appointmentId, updates) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/appointments/${appointmentId}`,
+        user.token,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ appointment: updates }),
+        }
+      );
+
+      // Refresh user data to get updated appointments
+      await refreshUser();
+
+      logger.info('Appointment updated successfully');
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to update appointment:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      // Extract error messages from response
+      let errorMessage = handleApiError(error);
+      if (error.data?.errors && Array.isArray(error.data.errors)) {
+        errorMessage = error.data.errors.join(', ');
+      }
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  };
+
+  /**
+   * Delete an appointment
+   * @param {number} appointmentId - ID of the appointment to delete
+   * @returns {Promise<{success: boolean, error?: string}>}
+   */
+  const deleteAppointment = async (appointmentId) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      await safeAuthApiCall(
+        `${API_URL}/appointments/${appointmentId}`,
+        user.token,
+        {
+          method: 'DELETE',
+        }
+      );
+
+      // Refresh user data to get updated appointments
+      await refreshUser();
+
+      logger.info('Appointment deleted successfully');
+      return { success: true };
+    } catch (error) {
+      logger.error('Failed to delete appointment:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Create a new pet sit
+   * @param {object} petSitData - Pet sit details (pet_id, start_date, end_date, daily_rate, etc.)
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const createPetSit = async (petSitData) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/pet_sits`,
+        user.token,
+        {
+          method: 'POST',
+          body: JSON.stringify(petSitData),
+        }
+      );
+
+      // Refresh user data to get updated pet sits
+      await refreshUser();
+
+      logger.info('Pet sit created successfully');
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to create pet sit:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      // Extract error messages from response
+      let errorMessage = handleApiError(error);
+      if (error.data?.errors && Array.isArray(error.data.errors)) {
+        errorMessage = error.data.errors.join(', ');
+      }
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  };
+
+  /**
+   * Update an existing pet sit
+   * @param {number} petSitId - ID of the pet sit to update
+   * @param {object} updates - Fields to update
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const updatePetSit = async (petSitId, updates) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/pet_sits/${petSitId}`,
+        user.token,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ pet_sit: updates }),
+        }
+      );
+
+      // Refresh user data to get updated pet sits
+      await refreshUser();
+
+      logger.info('Pet sit updated successfully');
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to update pet sit:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      // Extract error messages from response
+      let errorMessage = handleApiError(error);
+      if (error.data?.errors && Array.isArray(error.data.errors)) {
+        errorMessage = error.data.errors.join(', ');
+      }
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  };
+
+  /**
+   * Delete a pet sit
+   * @param {number} petSitId - ID of the pet sit to delete
+   * @returns {Promise<{success: boolean, error?: string}>}
+   */
+  const deletePetSit = async (petSitId) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      await safeAuthApiCall(
+        `${API_URL}/pet_sits/${petSitId}`,
+        user.token,
+        {
+          method: 'DELETE',
+        }
+      );
+
+      // Refresh user data to get updated pet sits
+      await refreshUser();
+
+      logger.info('Pet sit deleted successfully');
+      return { success: true };
+    } catch (error) {
+      logger.error('Failed to delete pet sit:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Complete a specific day of a pet sit
+   * @param {number} petSitId - ID of the pet sit
+   * @param {string} date - Date to complete (YYYY-MM-DD)
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const completePetSitDay = async (petSitId, date) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/pet_sits/${petSitId}/complete_day`,
+        user.token,
+        {
+          method: 'POST',
+          body: JSON.stringify({ date }),
+        }
+      );
+
+      // Refresh user data to get updated pet sits and invoices
+      await refreshUser();
+
+      logger.info('Pet sit day completed successfully');
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to complete pet sit day:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
   const value = {
     user,
     loading,
@@ -490,11 +788,18 @@ export const UserProvider = ({ children }) => {
     refreshUser,
     fetchPets,
     fetchAppointments,
+    createAppointment,
+    updateAppointment,
+    deleteAppointment,
     completeWalk,
     cancelWalk,
     fetchInvoices,
     markInvoicesPaid,
     fetchEarnings,
+    createPetSit,
+    updatePetSit,
+    deletePetSit,
+    completePetSitDay,
   };
 
   return (

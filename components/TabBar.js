@@ -9,7 +9,7 @@ export const TabBar = ({ currentRoute, onNavigate }) => {
   const insets = useSafeAreaInsets();
 
   const tabs = [
-    { name: 'Dashboard', icon: Calendar, label: 'Calendar' },
+    { name: 'Dashboard', icon: Calendar, label: 'Overview' },
     { name: 'Today', icon: Clock, label: 'Today' },
     { name: 'Pets', icon: Dog, label: 'Pets' },
     { name: 'Profile', icon: User, label: 'Profile' },

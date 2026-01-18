@@ -6,8 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   RefreshControl,
+  TextInput,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CommonActions } from '@react-navigation/native';
 import {
   User as UserIcon,
   Mail,
@@ -16,7 +20,10 @@ import {
   CalendarCheck,
   Award,
   Clock,
-  Briefcase
+  Briefcase,
+  Edit2,
+  Check,
+  X,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -24,28 +31,142 @@ import { TabBar } from '../components/TabBar';
 import { colors, spacing, typography, borderRadius, shadows } from '../styles/theme';
 import { commonStyles } from '../styles/commonStyles';
 
+const API_URL = 'https://dog-walking-app.onrender.com';
+
 export const ProfileScreen = ({ navigation }) => {
   const { user, refreshUser } = useContext(UserContext);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
+  const [isEditingRates, setIsEditingRates] = useState(false);
+  const [isSavingRates, setIsSavingRates] = useState(false);
   const [monthStats, setMonthStats] = useState({
     totalWalks: 0,
     totalEarnings: 0,
     trainingHours: 0,
   });
+  const [totalTrainingHours, setTotalTrainingHours] = useState(0);
+  const [rates, setRates] = useState({
+    thirty: '',
+    fortyfive: '',
+    sixty: '',
+    solo_rate: '',
+    training_rate: '',
+    sibling_rate: '',
+    pet_sitting_rate: '',
+  });
+
+  useEffect(() => {
+    if (user) {
+      setRates({
+        thirty: user.thirty?.toString() || '',
+        fortyfive: user.fortyfive?.toString() || '',
+        sixty: user.sixty?.toString() || '',
+        solo_rate: user.solo_rate?.toString() || '',
+        training_rate: user.training_rate?.toString() || '',
+        sibling_rate: user.sibling_rate?.toString() || '',
+        pet_sitting_rate: user.pet_sitting_rate?.toString() || '',
+      });
+    }
+  }, [user]);
 
   useEffect(() => {
     calculateMonthStats();
+    calculateTotalTrainingHours();
   }, [user?.appointments, user?.invoices, user?.training_sessions]);
 
+  const calculateTotalTrainingHours = () => {
+    if (!user?.training_sessions) {
+      setTotalTrainingHours(0);
+      return;
+    }
+
+    const totalHours = user.training_sessions.reduce((sum, session) => {
+      return sum + ((session.duration_minutes || 0) / 60);
+    }, 0);
+
+    setTotalTrainingHours(totalHours);
+  };
+
   const handleNavigate = (screenName) => {
-    navigation.navigate(screenName);
+    if (screenName === 'Profile') {
+      return;
+    }
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: screenName }],
+      })
+    );
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
     await refreshUser();
     setRefreshing(false);
+  };
+
+  const handleEditRates = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsEditingRates(true);
+  };
+
+  const handleCancelEditRates = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // Reset to original user values
+    setRates({
+      thirty: user.thirty?.toString() || '',
+      fortyfive: user.fortyfive?.toString() || '',
+      sixty: user.sixty?.toString() || '',
+      solo_rate: user.solo_rate?.toString() || '',
+      training_rate: user.training_rate?.toString() || '',
+      sibling_rate: user.sibling_rate?.toString() || '',
+      pet_sitting_rate: user.pet_sitting_rate?.toString() || '',
+    });
+    setIsEditingRates(false);
+  };
+
+  const handleSaveRates = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsSavingRates(true);
+
+    try {
+      const token = user.token;
+      const response = await fetch(`${API_URL}/change_rates`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          thirty: parseFloat(rates.thirty) || 0,
+          fortyfive: parseFloat(rates.fortyfive) || 0,
+          sixty: parseFloat(rates.sixty) || 0,
+          solo_rate: parseFloat(rates.solo_rate) || 0,
+          training_rate: parseFloat(rates.training_rate) || 0,
+          sibling_rate: parseFloat(rates.sibling_rate) || 0,
+          pet_sitting_rate: parseFloat(rates.pet_sitting_rate) || 0,
+        }),
+      });
+
+      if (response.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert('Success', 'Rates updated successfully!');
+        await refreshUser();
+        setIsEditingRates(false);
+      } else {
+        throw new Error('Failed to update rates');
+      }
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Error', 'Failed to update rates. Please try again.');
+      console.error('Error updating rates:', error);
+    } finally {
+      setIsSavingRates(false);
+    }
+  };
+
+  const handleRateChange = (field, value) => {
+    setRates(prev => ({ ...prev, [field]: value }));
   };
 
   const formatDate = (dateString) => {
@@ -94,12 +215,12 @@ export const ProfileScreen = ({ navigation }) => {
     if (user.training_sessions) {
       trainingHoursThisMonth = user.training_sessions
         .filter(session => {
-          if (!session.date) return false;
-          const sessionDate = new Date(session.date);
+          if (!session.session_date) return false;
+          const sessionDate = new Date(session.session_date);
           return sessionDate.getMonth() === currentMonth &&
                  sessionDate.getFullYear() === currentYear;
         })
-        .reduce((sum, session) => sum + (session.duration_hours || 0), 0);
+        .reduce((sum, session) => sum + ((session.duration_minutes || 0) / 60), 0);
     }
 
     setMonthStats({
@@ -157,9 +278,67 @@ export const ProfileScreen = ({ navigation }) => {
           </View>
         </View>
 
+        {/* Training Progress */}
+        <View style={commonStyles.card}>
+          <Text style={styles.sectionTitle}>Training Progress</Text>
+          <View style={styles.trainingProgressContainer}>
+            <View style={styles.trainingMainStat}>
+              <View style={[styles.trainingIconLarge, { backgroundColor: `${colors.warning}15` }]}>
+                <Award size={40} color={colors.warning} />
+              </View>
+              <View style={styles.trainingMainInfo}>
+                <Text style={styles.trainingTotalHours}>{totalTrainingHours.toFixed(1)}</Text>
+                <Text style={styles.trainingTotalLabel}>Total Training Hours</Text>
+              </View>
+            </View>
+            <View style={styles.trainingSubStats}>
+              <View style={styles.trainingSubStat}>
+                <Text style={styles.trainingSubValue}>{monthStats.trainingHours.toFixed(1)}</Text>
+                <Text style={styles.trainingSubLabel}>This Month</Text>
+              </View>
+              <View style={styles.trainingSubStat}>
+                <Text style={styles.trainingSubValue}>{user?.training_sessions?.length || 0}</Text>
+                <Text style={styles.trainingSubLabel}>Total Sessions</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
         {/* Pricing Rates */}
         <View style={commonStyles.card}>
-          <Text style={styles.sectionTitle}>My Rates</Text>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>My Rates</Text>
+            {!isEditingRates ? (
+              <TouchableOpacity
+                style={styles.editButton}
+                onPress={handleEditRates}
+              >
+                <Edit2 size={18} color={colors.primary} />
+                <Text style={styles.editButtonText}>Edit</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.editActions}>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={handleCancelEditRates}
+                  disabled={isSavingRates}
+                >
+                  <X size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.saveButton}
+                  onPress={handleSaveRates}
+                  disabled={isSavingRates}
+                >
+                  {isSavingRates ? (
+                    <ActivityIndicator size="small" color={colors.surface} />
+                  ) : (
+                    <Check size={18} color={colors.surface} />
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
 
           {/* Walk Duration Rates */}
           <View style={styles.ratesSection}>
@@ -169,15 +348,54 @@ export const ProfileScreen = ({ navigation }) => {
             </View>
             <View style={styles.rateRow}>
               <Text style={styles.rateLabel}>30 minutes</Text>
-              <Text style={styles.rateValue}>{formatCurrency(user?.thirty || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.thirty}
+                    onChangeText={(value) => handleRateChange('thirty', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>{formatCurrency(user?.thirty || 0)}</Text>
+              )}
             </View>
             <View style={styles.rateRow}>
               <Text style={styles.rateLabel}>45 minutes</Text>
-              <Text style={styles.rateValue}>{formatCurrency(user?.fortyfive || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.fortyfive}
+                    onChangeText={(value) => handleRateChange('fortyfive', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>{formatCurrency(user?.fortyfive || 0)}</Text>
+              )}
             </View>
             <View style={styles.rateRow}>
               <Text style={styles.rateLabel}>60 minutes</Text>
-              <Text style={styles.rateValue}>{formatCurrency(user?.sixty || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.sixty}
+                    onChangeText={(value) => handleRateChange('sixty', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>{formatCurrency(user?.sixty || 0)}</Text>
+              )}
             </View>
           </View>
 
@@ -189,19 +407,71 @@ export const ProfileScreen = ({ navigation }) => {
             </View>
             <View style={styles.rateRow}>
               <Text style={styles.rateLabel}>Solo walk</Text>
-              <Text style={styles.rateValue}>+{formatCurrency(user?.solo_rate || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>+$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.solo_rate}
+                    onChangeText={(value) => handleRateChange('solo_rate', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>+{formatCurrency(user?.solo_rate || 0)}</Text>
+              )}
             </View>
             <View style={styles.rateRow}>
               <Text style={styles.rateLabel}>Training walk</Text>
-              <Text style={styles.rateValue}>+{formatCurrency(user?.training_rate || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>+$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.training_rate}
+                    onChangeText={(value) => handleRateChange('training_rate', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>+{formatCurrency(user?.training_rate || 0)}</Text>
+              )}
             </View>
             <View style={styles.rateRow}>
               <Text style={styles.rateLabel}>Sibling walk</Text>
-              <Text style={styles.rateValue}>+{formatCurrency(user?.sibling_rate || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>+$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.sibling_rate}
+                    onChangeText={(value) => handleRateChange('sibling_rate', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>+{formatCurrency(user?.sibling_rate || 0)}</Text>
+              )}
             </View>
             <View style={[styles.rateRow, { borderBottomWidth: 0 }]}>
               <Text style={styles.rateLabel}>Pet sitting (per day)</Text>
-              <Text style={styles.rateValue}>{formatCurrency(user?.pet_sitting_rate || 0)}</Text>
+              {isEditingRates ? (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencyPrefix}>$</Text>
+                  <TextInput
+                    style={styles.rateInput}
+                    value={rates.pet_sitting_rate}
+                    onChangeText={(value) => handleRateChange('pet_sitting_rate', value)}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </View>
+              ) : (
+                <Text style={styles.rateValue}>{formatCurrency(user?.pet_sitting_rate || 0)}</Text>
+              )}
             </View>
           </View>
         </View>
@@ -235,7 +505,7 @@ export const ProfileScreen = ({ navigation }) => {
         <View style={commonStyles.card}>
           <Text style={styles.sectionTitle}>Actions</Text>
           <TouchableOpacity
-            style={[styles.actionButton, { marginBottom: spacing.sm }]}
+            style={styles.actionButton}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               handleNavigate('Earnings');
@@ -243,15 +513,6 @@ export const ProfileScreen = ({ navigation }) => {
           >
             <DollarSign size={20} color={colors.surface} style={{ marginRight: spacing.xs }} />
             <Text style={styles.actionButtonText}>View Earnings</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              // Add edit profile navigation here
-            }}
-          >
-            <Text style={styles.actionButtonText}>Edit Profile</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -418,5 +679,122 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.md,
     fontFamily: typography.families.semibold,
     color: colors.primary,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.sm,
+    backgroundColor: `${colors.primary}15`,
+  },
+  editButtonText: {
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.families.semibold,
+    color: colors.primary,
+  },
+  editActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  cancelButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  saveButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  currencyPrefix: {
+    fontSize: typography.sizes.md,
+    fontFamily: typography.families.semibold,
+    color: colors.textSecondary,
+    marginRight: spacing.xs,
+  },
+  rateInput: {
+    fontSize: typography.sizes.md,
+    fontFamily: typography.families.semibold,
+    color: colors.text,
+    paddingVertical: spacing.xs,
+    minWidth: 60,
+  },
+  trainingProgressContainer: {
+    gap: spacing.lg,
+  },
+  trainingMainStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: `${colors.warning}10`,
+    padding: spacing.lg,
+    borderRadius: borderRadius.lg,
+    gap: spacing.md,
+  },
+  trainingIconLarge: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  trainingMainInfo: {
+    flex: 1,
+  },
+  trainingTotalHours: {
+    fontSize: typography.sizes.xxl,
+    fontFamily: typography.families.bold,
+    color: colors.warning,
+    marginBottom: spacing.xs,
+  },
+  trainingTotalLabel: {
+    fontSize: typography.sizes.md,
+    fontFamily: typography.families.semibold,
+    color: colors.text,
+  },
+  trainingSubStats: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  trainingSubStat: {
+    flex: 1,
+    backgroundColor: colors.background,
+    padding: spacing.md,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+  },
+  trainingSubValue: {
+    fontSize: typography.sizes.xl,
+    fontFamily: typography.families.bold,
+    color: colors.primary,
+    marginBottom: spacing.xs,
+  },
+  trainingSubLabel: {
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.families.regular,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
 });

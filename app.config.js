@@ -2,7 +2,7 @@ const IS_DEV = process.env.APP_ENV === 'development';
 
 module.exports = {
   expo: {
-    name: IS_DEV ? 'WalkPocket Dev' : 'WalkPocket',
+    name: 'walkpocket',
     slug: 'walkpocket',
     version: '1.0.0',
     orientation: 'portrait',
@@ -19,7 +19,7 @@ module.exports = {
     ],
     ios: {
       supportsTablet: false,
-      bundleIdentifier: IS_DEV ? 'com.beaulazear.walkpocket.dev' : 'com.beaulazear.walkpocket',
+      bundleIdentifier: 'com.beaulazear.walkpocket',
       buildNumber: '1',
       infoPlist: {
         NSCameraUsageDescription: 'This app uses the camera to take profile photos.',
@@ -38,7 +38,7 @@ module.exports = {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#ffffff'
       },
-      package: IS_DEV ? 'com.beaulazear.walkpocket.dev' : 'com.beaulazear.walkpocket',
+      package: 'com.beaulazear.walkpocket',
       versionCode: 1,
       permissions: [
         'CAMERA',
@@ -71,12 +71,11 @@ module.exports = {
     plugins: [
       'expo-font',
       'expo-secure-store',
-    ]
-    // Uncomment and add your EAS project ID when ready to use push notifications
-    // extra: {
-    //   eas: {
-    //     projectId: 'your-eas-project-id-here'
-    //   }
-    // }
+    ],
+    extra: {
+      eas: {
+        projectId: 'daff5413-9f60-4f60-9f2d-ae21b407af11'
+      }
+    }
   }
 };

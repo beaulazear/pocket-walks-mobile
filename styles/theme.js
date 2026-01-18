@@ -111,4 +111,6 @@ export const theme = {
   typography,
   shadows,
   layout,
+  // Convenience aliases
+  fonts: typography.families,
 };
