@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { UserContext } from '../context/UserContext';
 import { theme } from '../styles/theme';
 import * as Haptics from 'expo-haptics';
@@ -24,12 +25,21 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
   const isEditMode = mode === 'edit' && appointment;
   const isPetPreselected = !!petId; // Pet was passed from navigation
 
+  // Helper to format date in LOCAL timezone as YYYY-MM-DD
+  const formatLocalDate = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   // Form state
   const [formData, setFormData] = useState({
+    user_id: user?.id || appointment?.user_id || null,
     pet_id: petId || appointment?.pet_id || null,
-    appointment_date: appointment?.appointment_date || new Date().toISOString().split('T')[0],
-    start_time: appointment?.start_time || '',
-    end_time: appointment?.end_time || '',
+    appointment_date: appointment?.appointment_date || formatLocalDate(new Date()),
+    start_time: appointment?.start_time || '10:00',
+    end_time: appointment?.end_time || '16:00',
     duration: appointment?.duration || 30,
     recurring: appointment?.recurring || false,
     walk_type: appointment?.walk_type || 'group',
@@ -44,6 +54,16 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showStartTimePicker, setShowStartTimePicker] = useState(false);
+  const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  // Set user_id when user is available
+  useEffect(() => {
+    if (user?.id && !formData.user_id) {
+      setFormData(prev => ({ ...prev, user_id: user.id }));
+    }
+  }, [user?.id]);
 
   // Calculate default price when duration or walk_type changes
   useEffect(() => {
@@ -96,6 +116,62 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
   const handleDayToggle = (day) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setFormData(prev => ({ ...prev, [day]: !prev[day] }));
+  };
+
+  // Convert HH:MM string to Date object for picker
+  const timeStringToDate = (timeString) => {
+    if (!timeString) {
+      const now = new Date();
+      now.setHours(9, 0, 0, 0); // Default to 9:00 AM
+      return now;
+    }
+    const [hours, minutes] = timeString.split(':');
+    const date = new Date();
+    date.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+    return date;
+  };
+
+  // Convert Date object to HH:MM string
+  const dateToTimeString = (date) => {
+    const hours = date.getHours().toString().padStart(2, '0');
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    return `${hours}:${minutes}`;
+  };
+
+  // Format time for display (12-hour format)
+  const formatTimeDisplay = (timeString) => {
+    if (!timeString) return 'Select time';
+    const [hours, minutes] = timeString.split(':');
+    const hour = parseInt(hours);
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
+    return `${displayHour}:${minutes} ${ampm}`;
+  };
+
+  const handleStartTimeChange = (event, selectedDate) => {
+    setShowStartTimePicker(Platform.OS === 'ios'); // Keep open on iOS
+    if (selectedDate) {
+      const timeString = dateToTimeString(selectedDate);
+      setFormData(prev => ({ ...prev, start_time: timeString }));
+    }
+  };
+
+  const handleEndTimeChange = (event, selectedDate) => {
+    setShowEndTimePicker(Platform.OS === 'ios'); // Keep open on iOS
+    if (selectedDate) {
+      const timeString = dateToTimeString(selectedDate);
+      setFormData(prev => ({ ...prev, end_time: timeString }));
+    }
+  };
+
+  const handleDateChange = (event, selectedDate) => {
+    setShowDatePicker(Platform.OS === 'ios'); // Keep open on iOS
+    if (selectedDate) {
+      // Format date in LOCAL timezone to avoid UTC conversion issues
+      const dateString = formatLocalDate(selectedDate);
+      console.log('=== Date picker selected:', dateString);
+      setFormData(prev => ({ ...prev, appointment_date: dateString }));
+    }
   };
 
   const validateForm = () => {
@@ -209,7 +285,7 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
           ) : (
             // Show selector when creating from overview or no pet selected
             <View style={styles.petSelector}>
-              {user?.pets?.filter(pet => pet.active !== false).map((pet) => (
+              {user?.pets?.filter(pet => pet.active !== false).sort((a, b) => a.name.localeCompare(b.name)).map((pet) => (
                 <TouchableOpacity
                   key={pet.id}
                   style={[
@@ -237,16 +313,45 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
             <Repeat size={20} color={theme.colors.primary} />
             <Text style={styles.sectionTitle}>Appointment Type</Text>
           </View>
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>
-              {formData.recurring ? 'Recurring Schedule' : 'One-time Appointment'}
-            </Text>
-            <Switch
-              value={formData.recurring}
-              onValueChange={(value) => handleFieldChange('recurring', value)}
-              trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-              thumbColor={theme.colors.surface}
-            />
+          <View style={styles.typeToggleContainer}>
+            <TouchableOpacity
+              style={[
+                styles.typeToggleButton,
+                styles.typeToggleButtonLeft,
+                !formData.recurring && styles.typeToggleButtonActive
+              ]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                handleFieldChange('recurring', false);
+              }}
+            >
+              <Calendar size={18} color={!formData.recurring ? theme.colors.surface : theme.colors.textSecondary} />
+              <Text style={[
+                styles.typeToggleText,
+                !formData.recurring && styles.typeToggleTextActive
+              ]}>
+                One-time
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.typeToggleButton,
+                styles.typeToggleButtonRight,
+                formData.recurring && styles.typeToggleButtonActive
+              ]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                handleFieldChange('recurring', true);
+              }}
+            >
+              <Repeat size={18} color={formData.recurring ? theme.colors.surface : theme.colors.textSecondary} />
+              <Text style={[
+                styles.typeToggleText,
+                formData.recurring && styles.typeToggleTextActive
+              ]}>
+                Recurring
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -257,13 +362,24 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
               <Calendar size={20} color={theme.colors.primary} />
               <Text style={styles.sectionTitle}>Date</Text>
             </View>
-            <TextInput
-              style={styles.input}
-              value={formData.appointment_date}
-              onChangeText={(value) => handleFieldChange('appointment_date', value)}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={theme.colors.textSecondary}
-            />
+            <TouchableOpacity
+              style={styles.timeButton}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowStartTimePicker(false);
+                setShowEndTimePicker(false);
+                setShowDatePicker(true);
+              }}
+            >
+              <Text style={styles.timeButtonText}>
+                {formData.appointment_date ? new Date(formData.appointment_date + 'T00:00:00').toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric'
+                }) : 'Select date'}
+              </Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.section}>
@@ -302,23 +418,37 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
           <View style={styles.timeRow}>
             <View style={styles.timeInput}>
               <Text style={styles.label}>Start Time</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.start_time}
-                onChangeText={(value) => handleFieldChange('start_time', value)}
-                placeholder="HH:MM"
-                placeholderTextColor={theme.colors.textSecondary}
-              />
+              <TouchableOpacity
+                style={styles.timeButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowDatePicker(false);
+                  setShowEndTimePicker(false);
+                  setShowStartTimePicker(true);
+                }}
+              >
+                <Clock size={18} color={theme.colors.primary} style={styles.timeIcon} />
+                <Text style={styles.timeButtonText}>
+                  {formatTimeDisplay(formData.start_time)}
+                </Text>
+              </TouchableOpacity>
             </View>
             <View style={styles.timeInput}>
               <Text style={styles.label}>End Time</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.end_time}
-                onChangeText={(value) => handleFieldChange('end_time', value)}
-                placeholder="HH:MM"
-                placeholderTextColor={theme.colors.textSecondary}
-              />
+              <TouchableOpacity
+                style={styles.timeButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowDatePicker(false);
+                  setShowStartTimePicker(false);
+                  setShowEndTimePicker(true);
+                }}
+              >
+                <Clock size={18} color={theme.colors.primary} style={styles.timeIcon} />
+                <Text style={styles.timeButtonText}>
+                  {formatTimeDisplay(formData.end_time)}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -382,28 +512,6 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
           </View>
         </View>
 
-        {/* Price */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <DollarSign size={20} color={theme.colors.primary} />
-            <Text style={styles.sectionTitle}>Price</Text>
-          </View>
-          <View style={styles.priceContainer}>
-            <Text style={styles.pricePrefix}>$</Text>
-            <TextInput
-              style={styles.priceInput}
-              value={(formData.price / 100).toFixed(2)}
-              onChangeText={(value) => {
-                const cents = Math.round(parseFloat(value || 0) * 100);
-                handleFieldChange('price', cents);
-              }}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              placeholderTextColor={theme.colors.textSecondary}
-            />
-          </View>
-        </View>
-
         {/* Submit Buttons */}
         <View style={styles.buttonContainer}>
           <TouchableOpacity
@@ -429,6 +537,114 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Native Date Picker */}
+      {showDatePicker && (
+        <>
+          {Platform.OS === 'ios' && (
+            <View style={styles.pickerContainer}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>Select Date</Text>
+                <TouchableOpacity
+                  onPress={() => setShowDatePicker(false)}
+                  style={styles.pickerDoneButton}
+                >
+                  <Text style={styles.pickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={formData.appointment_date ? new Date(formData.appointment_date + 'T00:00:00') : new Date()}
+                mode="date"
+                display="spinner"
+                onChange={handleDateChange}
+                minimumDate={new Date()}
+                style={styles.iosPicker}
+              />
+            </View>
+          )}
+          {Platform.OS === 'android' && (
+            <DateTimePicker
+              value={formData.appointment_date ? new Date(formData.appointment_date + 'T00:00:00') : new Date()}
+              mode="date"
+              display="default"
+              onChange={handleDateChange}
+              minimumDate={new Date()}
+            />
+          )}
+        </>
+      )}
+
+      {/* Native Start Time Picker */}
+      {showStartTimePicker && (
+        <>
+          {Platform.OS === 'ios' && (
+            <View style={styles.pickerContainer}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>Start Time</Text>
+                <TouchableOpacity
+                  onPress={() => setShowStartTimePicker(false)}
+                  style={styles.pickerDoneButton}
+                >
+                  <Text style={styles.pickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={timeStringToDate(formData.start_time)}
+                mode="time"
+                display="spinner"
+                onChange={handleStartTimeChange}
+                is24Hour={false}
+                style={styles.iosPicker}
+              />
+            </View>
+          )}
+          {Platform.OS === 'android' && (
+            <DateTimePicker
+              value={timeStringToDate(formData.start_time)}
+              mode="time"
+              display="default"
+              onChange={handleStartTimeChange}
+              is24Hour={false}
+            />
+          )}
+        </>
+      )}
+
+      {/* Native End Time Picker */}
+      {showEndTimePicker && (
+        <>
+          {Platform.OS === 'ios' && (
+            <View style={styles.pickerContainer}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>End Time</Text>
+                <TouchableOpacity
+                  onPress={() => setShowEndTimePicker(false)}
+                  style={styles.pickerDoneButton}
+                >
+                  <Text style={styles.pickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={timeStringToDate(formData.end_time)}
+                mode="time"
+                display="spinner"
+                onChange={handleEndTimeChange}
+                is24Hour={false}
+                style={styles.iosPicker}
+              />
+            </View>
+          )}
+          {Platform.OS === 'android' && (
+            <DateTimePicker
+              value={timeStringToDate(formData.end_time)}
+              mode="time"
+              display="default"
+              onChange={handleEndTimeChange}
+              is24Hour={false}
+            />
+          )}
+        </>
+      )}
     </SafeAreaView>
   );
 };
@@ -519,19 +735,46 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
-  switchRow: {
+  typeToggleContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.md,
+    backgroundColor: theme.colors.border,
     borderRadius: theme.borderRadius.md,
+    padding: 4,
+    gap: 4,
   },
-  switchLabel: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: theme.colors.text,
-    fontFamily: theme.fonts.medium,
+  typeToggleButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.borderRadius.sm,
+    backgroundColor: 'transparent',
+    gap: theme.spacing.xs,
+  },
+  typeToggleButtonLeft: {
+    // Left button specific styles
+  },
+  typeToggleButtonRight: {
+    // Right button specific styles
+  },
+  typeToggleButtonActive: {
+    backgroundColor: theme.colors.primary,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  typeToggleText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.semibold,
+  },
+  typeToggleTextActive: {
+    color: theme.colors.surface,
   },
   input: {
     backgroundColor: theme.colors.surface,
@@ -584,6 +827,26 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing.xs,
     fontFamily: theme.fonts.medium,
+  },
+  timeButton: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+  },
+  timeButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: theme.colors.text,
+    fontFamily: theme.fonts.semibold,
+  },
+  timeIcon: {
+    marginRight: -4,
   },
   optionsRow: {
     flexDirection: 'row',
@@ -673,5 +936,52 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.colors.text,
     fontFamily: theme.fonts.semibold,
+  },
+  pickerContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: theme.colors.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+    paddingBottom: 34, // Extra space for home indicator
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  pickerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: theme.colors.text,
+    fontFamily: theme.fonts.semibold,
+  },
+  pickerDoneButton: {
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.md,
+  },
+  pickerDoneText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: theme.colors.surface,
+    fontFamily: theme.fonts.semibold,
+  },
+  iosPicker: {
+    backgroundColor: theme.colors.surface,
+    height: 200,
   },
 });

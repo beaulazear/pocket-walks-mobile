@@ -18,6 +18,7 @@ import { TabBar } from '../components/TabBar';
 import { EmptyState } from '../components/EmptyState';
 import { colors, spacing, typography, borderRadius, shadows } from '../styles/theme';
 import { commonStyles } from '../styles/commonStyles';
+import { getTodayLocalString, extractDatePart } from '../utils/dateHelpers';
 
 export const DashboardScreen = ({ navigation }) => {
   const { user, refreshUser, deleteAppointment, deletePetSit } = useContext(UserContext);
@@ -46,8 +47,7 @@ export const DashboardScreen = ({ navigation }) => {
 
   // Get today's date string in YYYY-MM-DD format
   function getTodayString() {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
+    return getTodayLocalString();
   }
 
   // Parse date in local timezone to avoid UTC offset issues
@@ -82,7 +82,7 @@ export const DashboardScreen = ({ navigation }) => {
 
       // Check for date-specific cancellation
       const hasCancellation = appointment.cancellations?.some(cancellation => {
-        const cancelDate = new Date(cancellation.date).toISOString().split('T')[0];
+        const cancelDate = extractDatePart(cancellation.date);
         return cancelDate === dateString;
       });
       if (hasCancellation) return false;
@@ -93,7 +93,7 @@ export const DashboardScreen = ({ navigation }) => {
       }
 
       // One-time appointment
-      const aptDate = new Date(appointment.appointment_date).toISOString().split('T')[0];
+      const aptDate = extractDatePart(appointment.appointment_date);
       return aptDate === dateString;
     });
   };
@@ -107,8 +107,8 @@ export const DashboardScreen = ({ navigation }) => {
       if (petSit.canceled) return false;
 
       // Check if date falls within the pet sit date range
-      const sitStart = new Date(petSit.start_date).toISOString().split('T')[0];
-      const sitEnd = new Date(petSit.end_date).toISOString().split('T')[0];
+      const sitStart = extractDatePart(petSit.start_date);
+      const sitEnd = extractDatePart(petSit.end_date);
 
       return dateString >= sitStart && dateString <= sitEnd;
     });

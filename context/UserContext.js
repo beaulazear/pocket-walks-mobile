@@ -287,7 +287,7 @@ export const UserProvider = ({ children }) => {
   };
 
   /**
-   * Complete a walk for a specific date
+   * Complete a walk for a specific date by creating an invoice
    */
   const completeWalk = async (appointmentId, date) => {
     if (!user?.token) {
@@ -295,61 +295,137 @@ export const UserProvider = ({ children }) => {
     }
 
     try {
+      // Find the appointment to get details
+      const appointment = user.appointments?.find(apt => apt.id === appointmentId);
+
+      if (!appointment) {
+        return { success: false, error: 'Appointment not found' };
+      }
+
+      // Calculate base compensation based on duration
+      let compensation = 0;
+      if (appointment.duration === 30) {
+        compensation = user.thirty || 0;
+      } else if (appointment.duration === 45) {
+        compensation = user.fortyfive || 0;
+      } else if (appointment.duration === 60) {
+        compensation = user.sixty || 0;
+      }
+
+      // Add upcharge based on walk type
+      const walkType = appointment.walk_type || (appointment.solo ? 'solo' : 'group');
+      if (walkType === 'solo') {
+        compensation += user.solo_rate || 0;
+      } else if (walkType === 'training') {
+        compensation += user.training_rate || 0;
+      } else if (walkType === 'sibling') {
+        compensation += user.sibling_rate || 0;
+      }
+
+      // Create invoice data
+      const invoiceData = {
+        pet_id: appointment.pet_id,
+        appointment_id: appointmentId,
+        date_completed: new Date().toISOString(),  // Current timestamp (matches web app)
+        paid: false,
+        compensation,
+        title: `${appointment.duration} min ${walkType} walk`
+      };
+
+      // Create the invoice (this marks the walk as complete)
+      console.log('=== Creating invoice with data:', JSON.stringify(invoiceData, null, 2));
       const data = await safeAuthApiCall(
-        `${API_URL}/appointments/${appointmentId}/complete_day`,
+        `${API_URL}/invoices`,
         user.token,
         {
           method: 'POST',
-          body: JSON.stringify({ date }),
+          body: JSON.stringify({ invoice: invoiceData }),
         }
       );
 
-      // Update local appointments state
-      setAppointments(prev =>
-        prev.map(apt =>
-          apt.id === appointmentId ? { ...apt, ...data } : apt
-        )
-      );
+      console.log('=== Invoice created successfully');
+      console.log('=== Response invoice ID:', data?.id);
+      console.log('=== Response appointment_id:', data?.appointment_id);
+      console.log('=== Response date_completed:', data?.date_completed);
+      console.log('=== Response compensation:', data?.compensation);
 
-      logger.info('Walk completed successfully');
+      // Refresh user data to get updated invoices and appointments
+      await refreshUser();
+
+      logger.info('Walk completed successfully - invoice created');
       return { success: true, data };
     } catch (error) {
+      console.error('=== Failed to complete walk:', error);
+      console.error('=== Error status:', error.status);
+      console.error('=== Error data:', error.data);
       logger.error('Failed to complete walk:', error);
 
       if (requiresLogout(error)) {
         await logout();
       }
 
+      // Extract error messages from response
+      let errorMessage = handleApiError(error);
+      if (error.data?.errors && Array.isArray(error.data.errors)) {
+        errorMessage = error.data.errors.join(', ');
+      }
+
       return {
         success: false,
-        error: handleApiError(error)
+        error: errorMessage
       };
     }
   };
 
   /**
-   * Cancel a walk for a specific date
+   * Cancel a walk for a specific date by creating a cancelled invoice
+   * Same as web app - creates invoice with cancelled: true and optional cancellation fee
    */
-  const cancelWalk = async (appointmentId, date, note = '') => {
+  const cancelWalk = async (appointmentId, date, cancellationFee = 0) => {
     if (!user?.token) {
       return { success: false, error: 'Not authenticated' };
     }
 
     try {
+      // Find the appointment to get details
+      const appointment = user.appointments?.find(apt => apt.id === appointmentId);
+
+      if (!appointment) {
+        return { success: false, error: 'Appointment not found' };
+      }
+
+      // Get walk type for the title
+      const walkType = appointment.walk_type || (appointment.solo ? 'solo' : 'group');
+
+      // Create cancelled invoice data (matches web app logic)
+      const invoiceData = {
+        pet_id: appointment.pet_id,
+        appointment_id: appointmentId,
+        date_completed: new Date().toISOString(),  // Current timestamp (matches web app)
+        paid: false,
+        compensation: parseFloat(cancellationFee) || 0,
+        title: `Canceled ${appointment.duration} min ${walkType} walk`,
+        cancelled: true
+      };
+
+      console.log('=== Creating cancelled invoice with data:', JSON.stringify(invoiceData, null, 2));
+
+      // Create the cancelled invoice
       const data = await safeAuthApiCall(
-        `${API_URL}/cancellations`,
+        `${API_URL}/invoices`,
         user.token,
         {
           method: 'POST',
-          body: JSON.stringify({
-            appointment_id: appointmentId,
-            date,
-            note
-          }),
+          body: JSON.stringify({ invoice: invoiceData }),
         }
       );
 
-      logger.info('Walk cancelled successfully');
+      console.log('=== Cancelled invoice created:', data?.id);
+
+      // Refresh user data to get updated invoices and appointments
+      await refreshUser();
+
+      logger.info('Walk cancelled successfully - cancelled invoice created');
       return { success: true, data };
     } catch (error) {
       logger.error('Failed to cancel walk:', error);
@@ -407,7 +483,9 @@ export const UserProvider = ({ children }) => {
       // Convert single ID to array for consistency
       const idArray = Array.isArray(invoiceIds) ? invoiceIds : [invoiceIds];
 
-      const data = await safeAuthApiCall(
+      console.log('=== Marking invoices as paid:', idArray);
+
+      const updatedInvoices = await safeAuthApiCall(
         `${API_URL}/invoices/paid`,
         user.token,
         {
@@ -416,24 +494,27 @@ export const UserProvider = ({ children }) => {
         }
       );
 
-      // Update local invoices state
+      console.log('=== Received updated invoices from API:', updatedInvoices.length);
+
+      // Update local invoices state using API response
       setInvoices(prev =>
         prev.map(inv =>
-          idArray.includes(inv.id) ? { ...inv, paid: true } : inv
+          updatedInvoices.find(ui => ui.id === inv.id) || inv
         )
       );
 
-      // Also update user.invoices to keep in sync
+      // Also update user.invoices using API response
       setUser(prev => ({
         ...prev,
         invoices: prev.invoices?.map(inv =>
-          idArray.includes(inv.id) ? { ...inv, paid: true } : inv
+          updatedInvoices.find(ui => ui.id === inv.id) || inv
         ) || []
       }));
 
-      logger.info('Invoice(s) marked as paid:', idArray.length);
-      return { success: true, data };
+      logger.info('Invoice(s) marked as paid successfully:', idArray.length);
+      return { success: true, data: updatedInvoices };
     } catch (error) {
+      console.error('=== Failed to mark invoice(s) as paid:', error);
       logger.error('Failed to mark invoice(s) as paid:', error);
 
       if (requiresLogout(error)) {
@@ -487,14 +568,26 @@ export const UserProvider = ({ children }) => {
     }
 
     try {
+      console.log('=== Creating appointment with data:', appointmentData);
+
+      // Rails API expects pet_id at top level AND nested under "appointment" key
+      const payload = {
+        pet_id: appointmentData.pet_id,  // Top level for controller lookup
+        appointment: appointmentData      // Nested for strong params
+      };
+
+      console.log('=== Sending payload:', payload);
+
       const data = await safeAuthApiCall(
         `${API_URL}/appointments`,
         user.token,
         {
           method: 'POST',
-          body: JSON.stringify(appointmentData),
+          body: JSON.stringify(payload),
         }
       );
+
+      console.log('=== Appointment created successfully:', data);
 
       // Refresh user data to get updated appointments
       await refreshUser();
@@ -502,6 +595,7 @@ export const UserProvider = ({ children }) => {
       logger.info('Appointment created successfully');
       return { success: true, data };
     } catch (error) {
+      console.error('=== Failed to create appointment:', error);
       logger.error('Failed to create appointment:', error);
 
       if (requiresLogout(error)) {
@@ -774,6 +868,162 @@ export const UserProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Fetch all clients managed by this walker
+   */
+  const fetchClients = async () => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(`${API_URL}/walker/clients`, user.token);
+      logger.info('Clients fetched successfully:', data.length);
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to fetch clients:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Get a specific client by ID
+   */
+  const getClient = async (clientId) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(`${API_URL}/walker/clients/${clientId}`, user.token);
+      logger.info('Client fetched successfully:', clientId);
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to fetch client:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Create a new client
+   */
+  const createClient = async (clientData) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/walker/clients`,
+        user.token,
+        {
+          method: 'POST',
+          body: JSON.stringify({ client: clientData }),
+        }
+      );
+
+      logger.info('Client created successfully:', data.client.id);
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to create client:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Update a client's information
+   */
+  const updateClient = async (clientId, updates) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/walker/clients/${clientId}`,
+        user.token,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ client: updates }),
+        }
+      );
+
+      logger.info('Client updated successfully:', clientId);
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to update client:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Delete a client (sets client_id to null on pets)
+   */
+  const deleteClient = async (clientId) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const data = await safeAuthApiCall(
+        `${API_URL}/walker/clients/${clientId}`,
+        user.token,
+        {
+          method: 'DELETE',
+        }
+      );
+
+      // Refresh user data to update pets with null client_id
+      await refreshUser();
+
+      logger.info('Client deleted successfully:', clientId);
+      return { success: true, data };
+    } catch (error) {
+      logger.error('Failed to delete client:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
   const value = {
     user,
     loading,
@@ -800,6 +1050,12 @@ export const UserProvider = ({ children }) => {
     updatePetSit,
     deletePetSit,
     completePetSitDay,
+    // Client management methods
+    fetchClients,
+    getClient,
+    createClient,
+    updateClient,
+    deleteClient,
   };
 
   return (

@@ -3,8 +3,8 @@
 **Goal:** Build foundational iOS app with core walking features and establish complete dev → production → App Store deployment flow.
 
 **Timeline:** 3-4 weeks
-**Last Updated:** January 17, 2026
-**Current Status:** Phase 1 COMPLETE ✅ - All 5 MVP screens implemented and functional!
+**Last Updated:** January 18, 2026
+**Current Status:** Phase 2 IN PROGRESS 🔄 - First TestFlight build in progress!
 
 ---
 
@@ -13,7 +13,27 @@
 ### ✅ ALL MVP SCREENS COMPLETE (January 17, 2026)
 
 **Progress:** 100% (5 of 5 MVP screens done)
-**Status:** Ready for Phase 2 - Build & Device Testing
+**Status:** Phase 2 IN PROGRESS - Build & Device Testing
+
+### 🔄 PHASE 2 UPDATE (January 18, 2026)
+
+**TestFlight Submission Progress:**
+- [x] EAS CLI installed and configured
+- [x] EAS project initialized (daff5413-9f60-4f60-9f2d-ae21b407af11)
+- [x] App created in App Store Connect (Pocket Walks)
+- [x] Bundle ID registered (com.beaulazear.walkpocket)
+- [x] Apple credentials configured (Team: FX99WPY6FG)
+- [ ] **First build completing** ⏳
+- [ ] Submit to TestFlight
+- [ ] Apple review (1-2 days)
+
+**Key Issues Resolved:**
+- Fixed app name to be static (no IS_DEV conditional)
+- Fixed bundle ID to be hardcoded (no environment conditional)
+- Resolved "Could not find target" build errors
+- Deleted old provisioning profiles and regenerated
+
+See `TESTFLIGHT_SUBMISSION_GUIDE.md` for complete details.
 
 All core features implemented and tested:
 1. ✅ **TodaysWalksScreen** - Walk management with completion/cancellation
@@ -709,19 +729,19 @@ const isAppointmentForDate = (appointment, date) => {
 
 ---
 
-## Phase 2: Build & Device Testing (NEXT STEPS)
+## Phase 2: Build & Device Testing (IN PROGRESS)
 
 ### Prerequisites
 
-#### 1. Apple Developer Account ⏳ TODO
+#### 1. Apple Developer Account ✅ COMPLETE
 - **Cost:** $99/year
-- **Setup:** https://developer.apple.com/programs/enroll/
-- **Time:** 1-2 days approval
+- **Team ID:** FX99WPY6FG (Voxxy AI, Inc.)
+- **Status:** Active and configured
 
-#### 2. Expo EAS Account ⏳ TODO
-- **Cost:** Free tier available
-- **Setup:** https://expo.dev/signup
-- **Link:** Connect to Apple Developer account
+#### 2. Expo EAS Account ✅ COMPLETE
+- **Project:** @beaulazear/walkpocket
+- **Project ID:** daff5413-9f60-4f60-9f2d-ae21b407af11
+- **Status:** Linked to Apple Developer account
 
 #### 3. Production Backend ✅ READY
 - Rails API at https://dog-walking-app.onrender.com
@@ -729,9 +749,9 @@ const isAppointmentForDate = (appointment, date) => {
 - CORS configured ✅
 - Production database ready ✅
 
-### Build Configuration ✅ READY
+### Build Configuration ✅ COMPLETE
 
-**eas.json** (already configured):
+**eas.json** (configured and working):
 ```json
 {
   "cli": {

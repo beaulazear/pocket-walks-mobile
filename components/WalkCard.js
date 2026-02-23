@@ -2,17 +2,29 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Clock, MapPin, DollarSign, CheckCircle, XCircle, Edit2, Trash2 } from 'lucide-react-native';
 import { theme } from '../styles/theme';
+import { getTodayLocalString } from '../utils/dateHelpers';
 
 export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, onPress, userInvoices }) => {
   // Check if walk is completed (has invoice for today)
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayLocalString();
+
+  console.log('=== WalkCard checking completion for appointment:', appointment.id);
+  console.log('=== Today date:', today);
+  console.log('=== Total invoices received:', userInvoices?.length || 0);
+  console.log('=== Invoices for this appointment:', userInvoices?.filter(inv => inv.appointment_id === appointment.id).length || 0);
+
   const todayInvoice = userInvoices?.find(invoice => {
     if (!invoice.date_completed) return false;
     const invoiceDate = invoice.date_completed.slice(0, 10);
-    return invoiceDate === today && invoice.appointment_id === appointment.id && !invoice.cancelled;
+    const matches = invoiceDate === today && invoice.appointment_id === appointment.id && !invoice.cancelled;
+    if (matches) {
+      console.log('=== FOUND MATCHING INVOICE:', invoice.id);
+    }
+    return matches;
   });
 
   const isCompleted = !!todayInvoice;
+  console.log('=== Walk isCompleted:', isCompleted);
   const isCancelled = userInvoices?.some(invoice => {
     if (!invoice.date_completed) return false;
     const invoiceDate = invoice.date_completed.slice(0, 10);

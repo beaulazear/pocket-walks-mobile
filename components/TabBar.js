@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, Clock, Dog, User, Settings } from 'lucide-react-native';
+import { Calendar, Clock, Dog, User, Users } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { colors, spacing, typography, layout, shadows } from '../styles/theme';
 
@@ -12,17 +12,17 @@ export const TabBar = ({ currentRoute, onNavigate }) => {
     { name: 'Dashboard', icon: Calendar, label: 'Overview' },
     { name: 'Today', icon: Clock, label: 'Today' },
     { name: 'Pets', icon: Dog, label: 'Pets' },
+    { name: 'Clients', icon: Users, label: 'Clients' },
     { name: 'Profile', icon: User, label: 'Profile' },
-    { name: 'Settings', icon: Settings, label: 'Settings' },
   ];
 
   const handlePress = (tabName) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onNavigate(tabName);
   };
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom - 20, 0) }]}>
       <View style={styles.tabsRow}>
         {tabs.map((tab) => {
           const isActive = currentRoute === tab.name;
@@ -33,20 +33,24 @@ export const TabBar = ({ currentRoute, onNavigate }) => {
               key={tab.name}
               style={styles.tab}
               onPress={() => handlePress(tab.name)}
+              activeOpacity={0.6}
+              hitSlop={{ top: 15, bottom: 10, left: 5, right: 5 }}
             >
-              <Icon
-                size={24}
-                color={isActive ? colors.primary : colors.textSecondary}
-                strokeWidth={isActive ? 2.5 : 2}
-              />
-              <Text
-                style={[
-                  styles.label,
-                  isActive && styles.labelActive,
-                ]}
-              >
-                {tab.label}
-              </Text>
+              <View pointerEvents="none" style={styles.iconContainer}>
+                <Icon
+                  size={24}
+                  color={isActive ? colors.primary : colors.textSecondary}
+                  strokeWidth={isActive ? 2.5 : 2}
+                />
+                <Text
+                  style={[
+                    styles.label,
+                    isActive && styles.labelActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </View>
             </TouchableOpacity>
           );
         })}
@@ -70,13 +74,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  iconContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     fontSize: typography.sizes.xs,
     fontFamily: typography.families.regular,
     color: colors.textSecondary,
-    marginTop: spacing.xs,
+    marginTop: 4,
   },
   labelActive: {
     color: colors.primary,

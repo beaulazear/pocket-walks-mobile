@@ -7,16 +7,18 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { Calendar } from 'lucide-react-native';
+import { Calendar, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
 import { WalkCard } from '../components/WalkCard';
 import { EmptyState } from '../components/EmptyState';
 import { TabBar } from '../components/TabBar';
 import { theme } from '../styles/theme';
+import { getTodayLocalString } from '../utils/dateHelpers';
 
 export const TodaysWalksScreen = ({ navigation }) => {
   const { user, refreshUser, completeWalk, cancelWalk, deleteAppointment, deletePetSit, fetchEarnings, earnings } = useContext(UserContext);
@@ -32,6 +34,12 @@ export const TodaysWalksScreen = ({ navigation }) => {
     filterTodaysPetSits();
     loadEarnings();
   }, [user?.appointments, user?.pet_sits]);
+
+  // Get today's day name for logging
+  const getTodayDayName = () => {
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return days[new Date().getDay()];
+  };
 
   // Check if recurring appointment occurs on specific day
   const isRecurringOnDate = (appointment, date) => {
@@ -58,8 +66,17 @@ export const TodaysWalksScreen = ({ navigation }) => {
       return;
     }
 
-    const today = new Date().toISOString().split('T')[0];
-    console.log('=== Filtering walks for date:', today);
+    // Get today's date in LOCAL timezone (not UTC)
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const today = `${year}-${month}-${day}`;
+
+    const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    console.log('=== Filtering walks for date:', today, `(${dayNames[dayOfWeek]})`);
     console.log('Total appointments:', user.appointments.length);
     console.log('Current user ID:', user.id);
 
@@ -67,22 +84,37 @@ export const TodaysWalksScreen = ({ navigation }) => {
       if (appointment.canceled) return false;
 
       const hasCancellation = appointment.cancellations?.some(cancellation => {
-        const cancelDate = new Date(cancellation.date).toISOString().split('T')[0];
+        // Date from backend is already YYYY-MM-DD format, no need to parse
+        const cancelDate = cancellation.date.split('T')[0];
         return cancelDate === today;
       });
       if (hasCancellation) return false;
 
       if (appointment.recurring) {
-        return isRecurringOnDate(appointment, today);
+        const matches = isRecurringOnDate(appointment, today);
+        if (matches) {
+          console.log(`  ✅ ${appointment.pet?.name} - recurring matches today's day-of-week`);
+        }
+        return matches;
       }
-      const aptDate = new Date(appointment.appointment_date).toISOString().split('T')[0];
-      return aptDate === today;
+
+      // appointment_date from backend includes time, extract just the date part
+      const aptDateOnly = appointment.appointment_date.split('T')[0];
+      const matches = aptDateOnly === today;
+      if (matches) {
+        console.log(`  ✅ ${appointment.pet?.name} - one-time appointment date matches: ${aptDateOnly} === ${today}`);
+      } else if (appointment.appointment_date && appointment.pet?.name === 'Chloe') {
+        console.log(`  ❌ Chloe - date mismatch: ${appointment.appointment_date} (${aptDateOnly}) !== ${today}`);
+      }
+      return matches;
     });
 
     console.log('=== Filtered to', todaysWalks.length, 'walks for today');
     console.log('Walk details:');
     todaysWalks.forEach(apt => {
-      console.log(`  - ${apt.pet?.name} (apt_id: ${apt.id}, pet_id: ${apt.pet_id}, recurring: ${apt.recurring})`);
+      const dayInfo = apt.recurring ? `recurring (${getTodayDayName()})` : `one-time (${apt.appointment_date})`;
+      const completedStatus = apt.completed ? '✅ completed' : '⏳ pending';
+      console.log(`  - ${apt.pet?.name} (apt_id: ${apt.id}, ${dayInfo}, ${completedStatus})`);
     });
 
     // Sort by start time (same logic as web app)
@@ -120,7 +152,12 @@ export const TodaysWalksScreen = ({ navigation }) => {
       return;
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    // Get today's date in LOCAL timezone (not UTC)
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const today = `${year}-${month}-${day}`;
 
     const todaysPetSits = user.pet_sits.filter(petSit => {
       // Skip canceled pet sits
@@ -166,13 +203,33 @@ export const TodaysWalksScreen = ({ navigation }) => {
           text: 'Complete',
           style: 'default',
           onPress: async () => {
-            const today = new Date().toISOString().split('T')[0];
+            const today = getTodayLocalString();
+            console.log('=== COMPLETING WALK for appointment:', appointment.id);
             const result = await completeWalk(appointment.id, today);
 
             if (result.success) {
+              console.log('=== Walk completion successful, refreshing...');
+              await handleRefresh();
+
+              console.log('=== After handleRefresh, checking user.invoices:');
+              console.log('=== Total invoices in user:', user?.invoices?.length);
+              console.log('=== Invoices for appointment', appointment.id, ':',
+                user?.invoices?.filter(inv => inv.appointment_id === appointment.id).length);
+
+              const todayInvoices = user?.invoices?.filter(inv => {
+                if (!inv.date_completed) return false;
+                const invDate = inv.date_completed.slice(0, 10);
+                return invDate === today;
+              });
+              console.log('=== Invoices for today:', todayInvoices?.length);
+              if (todayInvoices && todayInvoices.length > 0) {
+                todayInvoices.forEach(inv => {
+                  console.log(`  - Invoice ${inv.id}: apt_id=${inv.appointment_id}, date=${inv.date_completed?.slice(0, 10)}`);
+                });
+              }
+
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               Alert.alert('Success', 'Walk marked as complete!');
-              await handleRefresh();
             } else {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
               Alert.alert('Error', result.error || 'Failed to complete walk');
@@ -186,33 +243,67 @@ export const TodaysWalksScreen = ({ navigation }) => {
   const handleCancelWalk = async (appointment) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+    // First alert: Confirm cancellation and ask about fee
     Alert.alert(
       'Cancel Walk',
-      `Cancel walk for ${appointment.pet_name || 'pet'}?`,
+      `Cancel walk for ${appointment.pet_name || 'pet'}?\n\nYou can optionally add a cancellation fee.`,
       [
         {
-          text: 'No',
+          text: 'Back',
           style: 'cancel',
         },
         {
-          text: 'Yes, Cancel',
-          style: 'destructive',
+          text: 'No Fee ($0)',
+          style: 'default',
           onPress: async () => {
-            const today = new Date().toISOString().split('T')[0];
-            const result = await cancelWalk(appointment.id, today);
-
-            if (result.success) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              Alert.alert('Cancelled', 'Walk has been cancelled');
-              await handleRefresh();
-            } else {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert('Error', result.error || 'Failed to cancel walk');
-            }
+            await performCancellation(appointment, 0);
+          },
+        },
+        {
+          text: 'Add Fee',
+          style: 'default',
+          onPress: () => {
+            // Second alert: Prompt for fee amount
+            Alert.prompt(
+              'Cancellation Fee',
+              'Enter the cancellation fee amount:',
+              [
+                {
+                  text: 'Cancel',
+                  style: 'cancel',
+                },
+                {
+                  text: 'Confirm',
+                  style: 'destructive',
+                  onPress: async (feeText) => {
+                    const fee = parseFloat(feeText) || 0;
+                    await performCancellation(appointment, fee);
+                  },
+                },
+              ],
+              'plain-text',
+              '',
+              'numeric'
+            );
           },
         },
       ]
     );
+  };
+
+  const performCancellation = async (appointment, cancellationFee) => {
+    const today = getTodayLocalString();
+    const result = await cancelWalk(appointment.id, today, cancellationFee);
+
+    if (result.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const feeMsg = cancellationFee > 0 ? ` with $${cancellationFee.toFixed(2)} fee` : '';
+      Alert.alert('Cancelled', `Walk has been cancelled${feeMsg}`);
+      await handleRefresh();
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Error', result.error || 'Failed to cancel walk');
+    }
   };
 
   const handleEditAppointment = (appointment) => {
@@ -320,7 +411,7 @@ export const TodaysWalksScreen = ({ navigation }) => {
       {walks.length === 0 && petSits.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          title="No activities scheduled today"
+          title="No appointments scheduled today"
           message="Enjoy your day off! Your scheduled walks and pet sits will appear here."
         />
       ) : (
@@ -380,6 +471,17 @@ export const TodaysWalksScreen = ({ navigation }) => {
           }
         />
       )}
+
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          navigation.navigate('AppointmentForm', {});
+        }}
+      >
+        <Plus size={28} color={theme.colors.surface} />
+      </TouchableOpacity>
 
       <TabBar currentRoute="Today" onNavigate={handleNavigate} />
     </SafeAreaView>
@@ -499,5 +601,22 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: 'Montserrat-Bold',
     color: theme.colors.warning,
+  },
+  fab: {
+    position: 'absolute',
+    bottom: 100, // Above the tab bar
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    zIndex: 999,
   },
 });

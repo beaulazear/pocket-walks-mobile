@@ -20,8 +20,10 @@ module.exports = {
     ios: {
       supportsTablet: false,
       bundleIdentifier: 'com.beaulazear.walkpocket',
-      buildNumber: '1',
+      buildNumber: '2',
+      displayName: 'Pocket Walks',  // Public-facing app name
       infoPlist: {
+        ITSAppUsesNonExemptEncryption: false,  // Required for App Store Connect
         NSCameraUsageDescription: 'This app uses the camera to take profile photos.',
         NSPhotoLibraryUsageDescription: 'This app accesses your photo library to select profile photos.',
         NSLocationWhenInUseUsageDescription: 'This app uses your location to provide relevant content.',
@@ -39,7 +41,7 @@ module.exports = {
         backgroundColor: '#ffffff'
       },
       package: 'com.beaulazear.walkpocket',
-      versionCode: 1,
+      versionCode: 2,
       permissions: [
         'CAMERA',
         'READ_EXTERNAL_STORAGE',
@@ -71,6 +73,8 @@ module.exports = {
     plugins: [
       'expo-font',
       'expo-secure-store',
+      'expo-notifications',
+      'expo-dev-client',
     ],
     extra: {
       eas: {

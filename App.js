@@ -17,10 +17,10 @@ import { TodaysWalksScreen } from './screens/TodaysWalksScreen';
 import { PetsScreen } from './screens/PetsScreen';
 import { PetDetailScreen } from './screens/PetDetailScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
 import { EarningsScreen } from './screens/EarningsScreen';
 import { AppointmentFormScreen } from './screens/AppointmentFormScreen';
 import { PetSitFormScreen } from './screens/PetSitFormScreen';
+import { ClientsScreen } from './screens/ClientsScreen';
 
 // Keep splash screen visible while loading
 SplashScreen.preventAutoHideAsync();
@@ -149,15 +149,15 @@ function AppNavigator() {
             }}
           />
           <Stack.Screen
-            name="Profile"
-            component={ProfileScreen}
+            name="Clients"
+            component={ClientsScreen}
             options={{
               headerShown: false,
             }}
           />
           <Stack.Screen
-            name="Settings"
-            component={SettingsScreen}
+            name="Profile"
+            component={ProfileScreen}
             options={{
               headerShown: false,
             }}

@@ -24,6 +24,8 @@ import {
   Edit2,
   Check,
   X,
+  LogOut,
+  Users,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -34,7 +36,7 @@ import { commonStyles } from '../styles/commonStyles';
 const API_URL = 'https://dog-walking-app.onrender.com';
 
 export const ProfileScreen = ({ navigation }) => {
-  const { user, refreshUser } = useContext(UserContext);
+  const { user, refreshUser, logout } = useContext(UserContext);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [isEditingRates, setIsEditingRates] = useState(false);
@@ -503,7 +505,7 @@ export const ProfileScreen = ({ navigation }) => {
         </View>
 
         <View style={commonStyles.card}>
-          <Text style={styles.sectionTitle}>Actions</Text>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => {
@@ -513,6 +515,64 @@ export const ProfileScreen = ({ navigation }) => {
           >
             <DollarSign size={20} color={colors.surface} style={{ marginRight: spacing.xs }} />
             <Text style={styles.actionButtonText}>View Earnings</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, { marginTop: spacing.sm }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              handleNavigate('Clients');
+            }}
+          >
+            <Users size={20} color={colors.surface} style={{ marginRight: spacing.xs }} />
+            <Text style={styles.actionButtonText}>Manage Clients</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Scoopers Promo */}
+        <View style={styles.scoopersCard}>
+          <View style={styles.scoopersHeader}>
+            <Text style={styles.scoopersTitle}>SCOOPERS</Text>
+            <View style={styles.scoopersComingSoon}>
+              <Text style={styles.scoopersComingSoonText}>COMING SOON</Text>
+            </View>
+          </View>
+          <Text style={styles.scoopersTagline}>
+            Get paid to pick up sh*t
+          </Text>
+          <Text style={styles.scoopersDescription}>
+            Connect your WalkPocket account and earn money on every walk by cleaning up your neighborhood.
+          </Text>
+        </View>
+
+        <View style={commonStyles.card}>
+          <Text style={styles.sectionTitle}>Settings</Text>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.logoutButton]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              Alert.alert(
+                'Confirm Logout',
+                'Are you sure you want to sign out?',
+                [
+                  {
+                    text: 'Cancel',
+                    style: 'cancel',
+                  },
+                  {
+                    text: 'Sign Out',
+                    style: 'destructive',
+                    onPress: async () => {
+                      await logout();
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    },
+                  },
+                ]
+              );
+            }}
+          >
+            <LogOut size={20} color={colors.error} style={{ marginRight: spacing.xs }} />
+            <Text style={[styles.actionButtonText, styles.logoutButtonText]}>Sign Out</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -619,6 +679,14 @@ const styles = StyleSheet.create({
     color: colors.surface,
     fontSize: typography.sizes.md,
     fontFamily: typography.families.semibold,
+  },
+  logoutButton: {
+    backgroundColor: `${colors.error}15`,
+    borderWidth: 1,
+    borderColor: colors.error,
+  },
+  logoutButtonText: {
+    color: colors.error,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -796,5 +864,50 @@ const styles = StyleSheet.create({
     fontFamily: typography.families.regular,
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  // Scoopers Promo Card
+  scoopersCard: {
+    backgroundColor: '#00D084', // Scoopers green
+    borderRadius: borderRadius.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadows.lg,
+  },
+  scoopersHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  scoopersTitle: {
+    fontSize: 32,
+    fontFamily: typography.families.black,
+    color: '#1A1A1A', // Scoopers dark
+    letterSpacing: 0.5,
+  },
+  scoopersComingSoon: {
+    backgroundColor: '#FF6B35', // Scoopers orange
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.sm,
+  },
+  scoopersComingSoonText: {
+    fontSize: 10,
+    fontFamily: typography.families.bold,
+    color: '#1A1A1A',
+    letterSpacing: 0.5,
+  },
+  scoopersTagline: {
+    fontSize: typography.sizes.lg,
+    fontFamily: typography.families.bold,
+    color: '#1A1A1A',
+    marginBottom: spacing.sm,
+  },
+  scoopersDescription: {
+    fontSize: typography.sizes.md,
+    fontFamily: typography.families.regular,
+    color: '#1A1A1A',
+    lineHeight: 22,
+    opacity: 0.9,
   },
 });

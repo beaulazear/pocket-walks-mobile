@@ -1,139 +1,305 @@
 # WalkPocket TestFlight Submission Guide
 
+## ✅ Current Status: First Build In Progress!
+
+**EAS Project ID:** `daff5413-9f60-4f60-9f2d-ae21b407af11`
+**Bundle ID:** `com.beaulazear.walkpocket`
+**App Name:** walkpocket
+**App Store Connect Name:** Pocket Walks
+**Apple Team ID:** FX99WPY6FG (Voxxy AI, Inc.)
+
+---
+
 ## Prerequisites Checklist
 
-- [ ] Apple Developer Account ($99/year)
-- [ ] Enrolled in Apple Developer Program
-- [ ] Have your Apple ID and password ready
-- [ ] Know your Apple Team ID (found at https://developer.apple.com/account)
+- [x] Apple Developer Account ($99/year)
+- [x] Enrolled in Apple Developer Program
+- [x] Apple Team ID: FX99WPY6FG
+- [x] EAS CLI installed
+- [x] EAS project initialized
+- [x] App created in App Store Connect
+- [x] Bundle ID registered in Apple Developer Portal
+- [x] Apple credentials configured in EAS
+- [ ] First build completing
+- [ ] App submitted to TestFlight
 
-## Step 1: Initialize EAS Project
+---
+
+## Completed Steps
+
+### Step 1: Initialize EAS Project ✅
 
 ```bash
 cd /Users/beaulazear/Desktop/walkpocket-mobile
 npx eas-cli init
 ```
 
-**What happens:**
-- You'll be prompted to create a project for @beaulazear/walkpocket
-- Answer **Yes**
-- EAS will create a project and give you a **Project ID** (looks like: `abc123de-4567-89fg-hijk-123456789012`)
-- Save this Project ID - you'll need it for the next step
+**Result:**
+- Created project for @beaulazear/walkpocket
+- Project ID: `daff5413-9f60-4f60-9f2d-ae21b407af11`
 
-## Step 2: Add EAS Project ID to app.config.js
+### Step 2: Add EAS Project ID to app.config.js ✅
 
-After getting your Project ID from step 1, add it to `app.config.js`:
+Added to `app.config.js`:
 
 ```javascript
-// In app.config.js, uncomment and update the extra section:
 extra: {
   eas: {
-    projectId: 'YOUR_PROJECT_ID_HERE'  // Replace with actual ID from step 1
+    projectId: 'daff5413-9f60-4f60-9f2d-ae21b407af11'
   }
 }
 ```
 
-## Step 3: Create App in App Store Connect
+### Step 3: Create App in App Store Connect ✅
 
-1. Go to https://appstoreconnect.apple.com
-2. Click "My Apps"
-3. Click the "+" button → "New App"
-4. Fill in:
-   - **Platform:** iOS
-   - **Name:** WalkPocket
-   - **Primary Language:** English (US)
-   - **Bundle ID:** Select `com.beaulazear.walkpocket` (must match app.config.js)
-   - **SKU:** Can be anything unique, suggest: `walkpocket-2025`
-   - **User Access:** Full Access
+Created app with:
+- **Platform:** iOS
+- **Name:** Pocket Walks
+- **Bundle ID:** `com.beaulazear.walkpocket`
+- **SKU:** pocketwalks
+- **Apple ID:** 6757970974
 
-5. After creating, note the **App ID** (numeric, like 1234567890)
-
-## Step 4: Configure Apple Credentials in EAS
-
-Run this command to configure your Apple credentials:
+### Step 4: Configure Apple Credentials in EAS ✅
 
 ```bash
 npx eas-cli credentials
 ```
 
-**Select:**
-- Platform: **iOS**
-- Build profile: **production**
+Selected:
+- **Build Credentials: Manage everything needed to build your project**
+- **All: Set up all the required credentials**
 
-**What you'll need:**
-- Your **Apple ID** email
-- Your **Apple password** (or app-specific password if using 2FA)
-- Your **Apple Team ID** from developer.apple.com
+**Result:**
+- Distribution Certificate: Serial Number 62AC4997CBF12140E436A01A9439F3C9
+- Provisioning Profile: Developer Portal ID 6MG2679C3Z
+- Apple Team: FX99WPY6FG (Voxxy AI, Inc.)
 
-EAS will:
-- Connect to your Apple Developer account
-- Create/manage certificates and provisioning profiles automatically
-- Store credentials securely in EAS
-
-## Step 5: Build for TestFlight
-
-Now you're ready to build! Run:
+### Step 5: Build for TestFlight 🔄 IN PROGRESS
 
 ```bash
-npx eas-cli build --platform ios --profile production
+npx eas-cli build --profile release --platform ios --clear-cache
 ```
 
-**What happens:**
-- EAS uploads your code to their build servers
-- They compile your app with proper certificates
-- Build takes ~10-20 minutes
-- You'll get a download link when done
+Monitor at: https://expo.dev/accounts/beaulazear/projects/walkpocket/builds
 
-**Monitor the build:**
-- You can watch progress at: https://expo.dev/accounts/beaulazear/projects/walkpocket/builds
-- You'll get notifications when build completes
+---
 
-## Step 6: Submit to TestFlight
+## Critical Configuration Details
 
-Once the build succeeds, submit it:
+### app.config.js Settings
+
+**IMPORTANT:** These settings were critical for build success:
+
+```javascript
+const IS_DEV = process.env.APP_ENV === 'development';
+
+module.exports = {
+  expo: {
+    name: 'walkpocket',  // MUST be simple, no spaces, no conditional
+    slug: 'walkpocket',  // Must match EAS project
+    bundleIdentifier: 'com.beaulazear.walkpocket',  // Hardcoded, no conditional
+  }
+}
+```
+
+**Key Learnings:**
+1. **App name must be static** - Cannot use IS_DEV conditional for name
+2. **Bundle ID must be hardcoded** - Environment conditionals cause build failures
+3. **Target name derived from app name** - iOS project target must match exactly
+4. **Slug must match EAS project** - Created during `eas init`
+
+### eas.json Configuration
+
+```json
+{
+  "cli": {
+    "version": ">= 5.2.0"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "release": {
+      "developmentClient": false,
+      "distribution": "store"
+    }
+  },
+  "submit": {
+    "release": {
+      "ios": {}
+    }
+  }
+}
+```
+
+**Note:** Uses "release" profile (not "production") to match Voxxy app pattern.
+
+---
+
+## Troubleshooting - Issues We Resolved
+
+### Issue 1: "Could not find target 'PocketWalks' in project.pbxproj"
+
+**Symptoms:**
+- Build failed during "Configure Xcode project" step
+- Error: "Could not find target 'X' in project.pbxproj"
+- Target name kept changing (PocketWalks, Walkpocket, walkpocket, etc.)
+
+**Root Cause:**
+The app `name` field in app.config.js had a conditional based on `IS_DEV`:
+```javascript
+name: IS_DEV ? 'walkpocket dev' : 'walkpocket'
+```
+
+During EAS build, environment variables caused the name to be set differently than expected, creating a target name mismatch.
+
+**Solution:**
+Hardcode the app name:
+```javascript
+name: 'walkpocket',  // Always the same, no conditionals
+```
+
+### Issue 2: Bundle ID Mismatch
+
+**Symptoms:**
+- Provisioning profile for `com.beaulazear.walkpocket` doesn't match `com.beaulazear.walkpocket.dev`
+- Build failed during Xcode configuration
+
+**Root Cause:**
+Bundle identifier was conditional:
+```javascript
+bundleIdentifier: IS_DEV ? 'com.beaulazear.walkpocket.dev' : 'com.beaulazear.walkpocket'
+```
+
+**Solution:**
+Hardcode the bundle ID:
+```javascript
+bundleIdentifier: 'com.beaulazear.walkpocket',
+```
+
+### Issue 3: Multiple Bundle IDs Created
+
+**Symptoms:**
+- Confusion between `com.beaulazear.walkpocket` and `com.beaulazear.pocketwalks`
+- Both registered in Apple Developer Portal
+- Provisioning profile pointing to wrong one
+
+**Root Cause:**
+Changed app name multiple times during setup (WalkPocket → PocketWalks → walkpocket).
+
+**Solution:**
+- Settled on `com.beaulazear.walkpocket` to match original EAS project
+- Updated App Store Connect app to use this bundle ID
+- Deleted old provisioning profiles and regenerated
+
+### Issue 4: Slug Mismatch
+
+**Symptoms:**
+```
+Error: project:info command failed.
+Project config: Slug for project identified by "extra.eas.projectId" (walkpocket) does not match the "slug" field (pocketwalks).
+```
+
+**Root Cause:**
+Changed slug in app.config.js but EAS project was already created with "walkpocket".
+
+**Solution:**
+Changed slug back to match EAS project:
+```javascript
+slug: 'walkpocket',  // Must match what was set during eas init
+```
+
+### Issue 5: Old Provisioning Profiles Cached
+
+**Symptoms:**
+- Build kept failing even after fixing config
+- Still referenced old bundle IDs in error messages
+
+**Solution:**
+1. Run `npx eas-cli credentials`
+2. Select **Build Credentials**
+3. Select **Provisioning Profile: Delete one from your project**
+4. Delete old profile
+5. Select **All: Set up all the required credentials**
+6. Generate fresh provisioning profile
+
+---
+
+## App Store Connect Encryption Settings
+
+When submitting, you'll be asked about encryption:
+
+**Question:** What type of encryption algorithms does your app implement?
+
+**Answer:** Select **"None of the algorithms mentioned above"**
+
+**Explanation:**
+- App only uses standard HTTPS (TLS/SSL)
+- Uses iOS Keychain (Expo SecureStore)
+- No custom or proprietary encryption
+- This is exempt and requires no export documentation
+
+---
+
+## Next Steps: After Build Completes
+
+### Step 6: Submit to TestFlight
+
+Once the build completes successfully:
 
 ```bash
-npx eas-cli submit --platform ios --profile production
+npx eas-cli submit --profile release --platform ios
 ```
 
-**OR** use the web interface:
-1. Go to https://expo.dev/accounts/beaulazear/projects/walkpocket/builds
-2. Find your completed build
-3. Click "Submit to App Store Connect"
-4. EAS will automatically upload to TestFlight
+This will:
+1. Upload your .ipa file to App Store Connect
+2. Make it available in the TestFlight section
+3. Start processing (5-30 minutes)
 
-**Important:** First submission requires manual review by Apple (1-2 days)
-
-## Step 7: Configure TestFlight
+### Step 7: Configure TestFlight
 
 After submission appears in App Store Connect:
 
 1. Go to https://appstoreconnect.apple.com
-2. Select your app → TestFlight tab
+2. Select **Pocket Walks** → **TestFlight** tab
 3. Wait for "Processing" to complete (~5-30 minutes)
-4. Once "Ready to Test":
-   - Add **Test Information** (required)
-   - Add your email as an **Internal Tester**
-   - Accept the invite email from Apple
+4. Answer export compliance questions (see encryption settings above)
+5. Add **Test Information** (what to test, login credentials, etc.)
+6. Add your email as an **Internal Tester**
+7. Accept the invitation email from Apple
+8. Install TestFlight app on iPhone
+9. Download and test the app!
 
-## Troubleshooting Common Issues
+**First Build Timeline:**
+- EAS Build: 10-20 minutes ✅
+- App Store Connect Processing: 5-30 minutes
+- Apple First-Time Review: 1-2 days (required for first build only)
+- Subsequent Builds: Available immediately in TestFlight (no review)
 
-### Issue: "Missing compliance"
-**Solution:** In App Store Connect → TestFlight → Compliance → Answer the export compliance questions
-- Does your app use encryption? → **Yes** (for HTTPS)
-- Is it exempt? → **Yes** (standard HTTPS is exempt)
+---
 
-### Issue: "Invalid Bundle Identifier"
-**Solution:** Make sure `com.beaulazear.walkpocket` is registered in:
-- Apple Developer Portal → Identifiers
-- App Store Connect app settings
-- app.config.js ios.bundleIdentifier
+## Production Build Commands (For Future Updates)
 
-### Issue: "Build failed - missing certificates"
-**Solution:** Run `npx eas-cli credentials` again and regenerate certificates
+### Build
+```bash
+npx eas-cli build --profile release --platform ios
+```
 
-### Issue: "Expo SDK version mismatch"
-**Solution:** Your app uses Expo SDK 54 - make sure it's compatible with latest EAS Build
+### Submit
+```bash
+npx eas-cli submit --profile release --platform ios
+```
+
+### Clear Cache (if issues occur)
+```bash
+npx eas-cli build --profile release --platform ios --clear-cache
+```
+
+---
 
 ## Quick Reference Commands
 
@@ -147,42 +313,47 @@ npx eas-cli project:info
 # View build history
 npx eas-cli build:list
 
+# View specific build details
+npx eas-cli build:view [BUILD_ID]
+
 # Check credentials
 npx eas-cli credentials
-
-# View detailed build logs
-npx eas-cli build:view [BUILD_ID]
 
 # Cancel a build
 npx eas-cli build:cancel [BUILD_ID]
 ```
 
-## Expected Timeline
-
-- **EAS Build:** 10-20 minutes
-- **App Store Connect Processing:** 5-30 minutes
-- **First TestFlight Review:** 1-2 days (Apple reviews first build)
-- **Subsequent Builds:** Available in TestFlight immediately (no review)
+---
 
 ## Current App Configuration
 
+**App Name (code):** walkpocket
+**App Name (App Store):** Pocket Walks
 **Bundle ID:** `com.beaulazear.walkpocket`
 **Version:** 1.0.0
 **Build Number:** 1
+**EAS Project:** @beaulazear/walkpocket
+**Team:** Voxxy AI, Inc. (FX99WPY6FG)
 
 **Features Requiring Permissions:**
 - Camera (profile photos)
 - Photo Library (profile photos)
-- Location Services (location features)
-- Push Notifications (walk updates)
+- Location Services (walk tracking)
+- Push Notifications (walk reminders)
 
-## Next Steps After TestFlight Approval
+---
 
-1. Install TestFlight app on your iPhone
-2. Accept the invitation email
-3. Download and test WalkPocket
-4. Send TestFlight invites to other testers (up to 10,000 external testers)
-5. Gather feedback and iterate
+## Key Takeaways for Future Builds
+
+1. **Keep names simple and static** - No spaces, no conditionals
+2. **Hardcode bundle identifiers** - Don't use environment-based conditionals
+3. **Slug must match EAS project** - Set during initialization, can't change easily
+4. **Clear cache when configuration changes** - Use `--clear-cache` flag
+5. **Delete old credentials when changing bundle IDs** - Generate fresh ones
+6. **Use "release" profile** - Not "production" (matches Voxxy pattern)
+7. **Monitor builds at expo.dev** - Don't rely only on terminal output
+
+---
 
 ## Support Resources
 
@@ -190,7 +361,10 @@ npx eas-cli build:cancel [BUILD_ID]
 - **TestFlight Docs:** https://developer.apple.com/testflight/
 - **App Store Connect:** https://appstoreconnect.apple.com
 - **EAS Dashboard:** https://expo.dev/accounts/beaulazear/projects/walkpocket
+- **Apple Developer Portal:** https://developer.apple.com/account
 
 ---
 
-**Ready to begin?** Start with Step 1 and work through sequentially. Each step builds on the previous one.
+**Last Updated:** January 18, 2026
+**Status:** First build in progress 🔄
+**Next Step:** Wait for build completion, then submit to TestFlight

@@ -14,6 +14,7 @@ import { UserContext } from '../context/UserContext';
 import { theme } from '../styles/theme';
 import * as Haptics from 'expo-haptics';
 import { Calendar, DollarSign, FileText } from 'lucide-react-native';
+import { getTodayLocalString } from '../utils/dateHelpers';
 
 export const PetSitFormScreen = ({ route, navigation }) => {
   const { user, createPetSit, updatePetSit } = useContext(UserContext);
@@ -25,8 +26,8 @@ export const PetSitFormScreen = ({ route, navigation }) => {
   // Form state
   const [formData, setFormData] = useState({
     pet_id: petId || petSit?.pet_id || null,
-    start_date: petSit?.start_date || new Date().toISOString().split('T')[0],
-    end_date: petSit?.end_date || new Date().toISOString().split('T')[0],
+    start_date: petSit?.start_date || getTodayLocalString(),
+    end_date: petSit?.end_date || getTodayLocalString(),
     daily_rate: petSit?.daily_rate?.toString() || user?.pet_sitting_rate?.toString() || '0',
     additional_charge: petSit?.additional_charge?.toString() || '0',
     description: petSit?.description || '',

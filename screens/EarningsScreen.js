@@ -189,14 +189,19 @@ export const EarningsScreen = ({ navigation }) => {
           onPress: async () => {
             setProcessingIds(prev => [...prev, invoice.id]);
 
+            console.log('=== Marking invoice as paid:', invoice.id);
             const result = await markInvoicesPaid(invoice.id);
+            console.log('=== Mark paid result:', result);
 
             setProcessingIds(prev => prev.filter(id => id !== invoice.id));
 
             if (result.success) {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              // Refresh user data to ensure we have the latest state
+              await refreshUser();
             } else {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              console.error('=== Error marking invoice as paid:', result.error);
               Alert.alert('Error', result.error || 'Failed to mark invoice as paid');
             }
           },

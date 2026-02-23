@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { LogOut, Bell, Info, ChevronRight } from 'lucide-react-native';
+import { LogOut, Bell, Info, ChevronRight, Users } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
 import { TabBar } from '../components/TabBar';
@@ -91,6 +91,16 @@ export const SettingsScreen = ({ navigation }) => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={commonStyles.card}>
+          <Text style={styles.sectionTitle}>Management</Text>
+          <SettingsItem
+            icon={Users}
+            title="Clients"
+            subtitle="Manage client accounts and associations"
+            onPress={() => navigation.navigate('Clients')}
+          />
+        </View>
+
         <View style={commonStyles.card}>
           <Text style={styles.sectionTitle}>Preferences</Text>
           <SettingsItem

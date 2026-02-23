@@ -25,6 +25,10 @@ import {
   Edit2,
   Trash2,
   Repeat,
+  User,
+  Mail,
+  Phone,
+  Plus,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
@@ -476,6 +480,50 @@ export const PetDetailScreen = ({ route, navigation }) => {
               />
             </Section>
 
+            {/* Client (Owner) Information */}
+            {pet.client ? (
+              <Section title="Owner">
+                <View style={styles.clientCard}>
+                  <View style={styles.clientHeader}>
+                    <View style={styles.clientAvatar}>
+                      <User size={24} color={theme.colors.primary} />
+                    </View>
+                    <View style={styles.clientInfo}>
+                      <Text style={styles.clientName}>{pet.client.full_name}</Text>
+                      {pet.client.email && (
+                        <View style={styles.clientContactRow}>
+                          <Mail size={12} color={theme.colors.textSecondary} />
+                          <Text style={styles.clientContactText}>{pet.client.email}</Text>
+                        </View>
+                      )}
+                      {pet.client.phone_number && (
+                        <View style={styles.clientContactRow}>
+                          <Phone size={12} color={theme.colors.textSecondary} />
+                          <Text style={styles.clientContactText}>{pet.client.phone_number}</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              </Section>
+            ) : (
+              <Section title="Owner">
+                <View style={styles.noClientCard}>
+                  <User size={32} color={theme.colors.textSecondary} />
+                  <Text style={styles.noClientText}>No owner assigned</Text>
+                  <TouchableOpacity
+                    style={styles.assignClientButton}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      navigation.navigate('Clients');
+                    }}
+                  >
+                    <Text style={styles.assignClientButtonText}>Assign Owner</Text>
+                  </TouchableOpacity>
+                </View>
+              </Section>
+            )}
+
             {/* Address */}
             {pet.address && (
               <Section title="Primary Address">
@@ -811,6 +859,16 @@ export const PetDetailScreen = ({ route, navigation }) => {
           </>
         )}
       </ScrollView>
+
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => {
+          navigation.navigate('AppointmentForm', { petId: pet.id });
+        }}
+      >
+        <Plus size={28} color={theme.colors.surface} />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 };
@@ -1204,5 +1262,86 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     overflow: 'hidden',
     ...theme.shadows.sm,
+  },
+  clientCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    ...theme.shadows.sm,
+  },
+  clientHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  clientAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: `${theme.colors.primary}15`,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: theme.spacing.md,
+  },
+  clientInfo: {
+    flex: 1,
+  },
+  clientName: {
+    fontSize: 16,
+    fontFamily: 'Montserrat-SemiBold',
+    color: theme.colors.text,
+    marginBottom: 4,
+  },
+  clientContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  clientContactText: {
+    fontSize: 13,
+    fontFamily: 'Montserrat-Regular',
+    color: theme.colors.textSecondary,
+  },
+  noClientCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.xl,
+    alignItems: 'center',
+    ...theme.shadows.sm,
+  },
+  noClientText: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-Medium',
+    color: theme.colors.textSecondary,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  assignClientButton: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.md,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+  },
+  assignClientButtonText: {
+    fontSize: 14,
+    fontFamily: 'Montserrat-SemiBold',
+    color: theme.colors.surface,
+  },
+  fab: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    zIndex: 999,
   },
 });
