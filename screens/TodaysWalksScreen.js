@@ -117,11 +117,20 @@ export const TodaysWalksScreen = ({ navigation }) => {
       console.log(`  - ${apt.pet?.name} (apt_id: ${apt.id}, ${dayInfo}, ${completedStatus})`);
     });
 
-    // Sort by start time (same logic as web app)
+    // Sort by start time, then by end time (earlier end times first for same start times)
     todaysWalks.sort((a, b) => {
-      const timeA = new Date(`2000-01-01T${a.start_time}`);
-      const timeB = new Date(`2000-01-01T${b.start_time}`);
-      return timeA - timeB;
+      const startTimeA = new Date(`2000-01-01T${a.start_time}`);
+      const startTimeB = new Date(`2000-01-01T${b.start_time}`);
+
+      // Primary sort: start time
+      if (startTimeA.getTime() !== startTimeB.getTime()) {
+        return startTimeA - startTimeB;
+      }
+
+      // Secondary sort: end time (when start times are the same)
+      const endTimeA = new Date(`2000-01-01T${a.end_time}`);
+      const endTimeB = new Date(`2000-01-01T${b.end_time}`);
+      return endTimeA - endTimeB;
     });
 
     setWalks(todaysWalks);

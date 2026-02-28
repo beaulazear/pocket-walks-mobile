@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { Dog } from 'lucide-react-native';
+import { Dog, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
 import { PetCard } from '../components/PetCard';
@@ -159,6 +159,17 @@ export const PetsScreen = ({ navigation }) => {
         />
       )}
 
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          navigation.navigate('PetForm', { mode: 'create' });
+        }}
+      >
+        <Plus size={28} color={theme.colors.surface} />
+      </TouchableOpacity>
+
       <TabBar currentRoute="Pets" onNavigate={handleNavigate} />
     </SafeAreaView>
   );
@@ -227,5 +238,22 @@ const styles = StyleSheet.create({
   filterButtonTextActive: {
     color: theme.colors.surface,
     fontFamily: 'Montserrat-SemiBold',
+  },
+  fab: {
+    position: 'absolute',
+    bottom: 100, // Above the tab bar
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    zIndex: 999,
   },
 });

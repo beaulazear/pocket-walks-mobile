@@ -254,6 +254,115 @@ export const UserProvider = ({ children }) => {
   };
 
   /**
+   * Create a new pet
+   * @param {object} petData - Pet details (name, birthdate, sex, etc.)
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const createPet = async (petData) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/pets`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.token}`
+        },
+        body: JSON.stringify({ pet: petData })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.errors?.join(', ') || 'Failed to create pet');
+      }
+
+      const newPet = await response.json();
+
+      // Update user pets array
+      setUser(prevUser => ({
+        ...prevUser,
+        pets: [...(prevUser.pets || []), newPet]
+      }));
+
+      // Update pets state
+      setPets(prevPets => [...prevPets, newPet]);
+
+      logger.info('Pet created successfully:', newPet.id);
+      return { success: true, data: newPet };
+    } catch (error) {
+      logger.error('Failed to create pet:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Update an existing pet
+   * @param {number} petId - ID of the pet to update
+   * @param {object} updates - Fields to update
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const updatePet = async (petId, updates) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/pets/${petId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.token}`
+        },
+        body: JSON.stringify(updates)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.errors?.join(', ') || 'Failed to update pet');
+      }
+
+      const updatedPet = await response.json();
+
+      // Update user pets array
+      setUser(prevUser => ({
+        ...prevUser,
+        pets: (prevUser.pets || []).map(pet =>
+          pet.id === petId ? updatedPet : pet
+        )
+      }));
+
+      // Update pets state
+      setPets(prevPets =>
+        prevPets.map(pet => pet.id === petId ? updatedPet : pet)
+      );
+
+      logger.info('Pet updated successfully:', petId);
+      return { success: true, data: updatedPet };
+    } catch (error) {
+      logger.error('Failed to update pet:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
    * Fetch appointments for a specific date or date range
    */
   const fetchAppointments = async (params = {}) => {
@@ -1037,6 +1146,8 @@ export const UserProvider = ({ children }) => {
     updateUser,
     refreshUser,
     fetchPets,
+    createPet,
+    updatePet,
     fetchAppointments,
     createAppointment,
     updateAppointment,

@@ -20,7 +20,7 @@ module.exports = {
     ios: {
       supportsTablet: false,
       bundleIdentifier: 'com.beaulazear.walkpocket',
-      buildNumber: '2',
+      buildNumber: '3',
       displayName: 'Pocket Walks',  // Public-facing app name
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,  // Required for App Store Connect
@@ -41,7 +41,7 @@ module.exports = {
         backgroundColor: '#ffffff'
       },
       package: 'com.beaulazear.walkpocket',
-      versionCode: 2,
+      versionCode: 3,
       permissions: [
         'CAMERA',
         'READ_EXTERNAL_STORAGE',

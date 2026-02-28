@@ -88,12 +88,15 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
     setFormData(prev => ({ ...prev, price: Math.round(finalPrice * 100) }));
   }, [formData.duration, formData.walk_type, user]);
 
-  // Parse time from appointment (comes as datetime string from API)
+  // Parse time from appointment (comes as datetime string from API like "2000-01-01T10:00:00.000Z")
+  // We just extract the time portion and ignore the date/timezone
   const parseTime = (timeString) => {
     if (!timeString) return '';
-    const date = new Date(timeString);
-    const hours = date.getUTCHours().toString().padStart(2, '0');
-    const minutes = date.getUTCMinutes().toString().padStart(2, '0');
+    // If it's already in HH:MM format, return as-is
+    if (!timeString.includes('T')) return timeString;
+    // Extract time from ISO datetime string (e.g., "2000-01-01T10:00:00.000Z" -> "10:00")
+    const timePart = timeString.split('T')[1]; // Get "10:00:00.000Z"
+    const [hours, minutes] = timePart.split(':'); // Get ["10", "00", "00.000Z"]
     return `${hours}:${minutes}`;
   };
 

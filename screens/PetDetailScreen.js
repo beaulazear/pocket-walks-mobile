@@ -408,6 +408,15 @@ export const PetDetailScreen = ({ route, navigation }) => {
     <SafeAreaView style={styles.container}>
       {/* Header Card */}
       <View style={styles.headerCard}>
+        <TouchableOpacity
+          style={styles.editButton}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            navigation.navigate('PetForm', { pet, mode: 'edit' });
+          }}
+        >
+          <Edit2 size={20} color={theme.colors.primary} />
+        </TouchableOpacity>
         <View style={styles.iconContainer}>
           <Dog size={48} color={theme.colors.primary} />
         </View>
@@ -884,6 +893,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+  },
+  editButton: {
+    position: 'absolute',
+    top: theme.spacing.md,
+    right: theme.spacing.md,
+    padding: theme.spacing.sm,
+    backgroundColor: `${theme.colors.primary}15`,
+    borderRadius: theme.borderRadius.md,
+    zIndex: 1,
   },
   iconContainer: {
     width: 80,

@@ -16,6 +16,7 @@ import { DashboardScreen } from './screens/DashboardScreen';
 import { TodaysWalksScreen } from './screens/TodaysWalksScreen';
 import { PetsScreen } from './screens/PetsScreen';
 import { PetDetailScreen } from './screens/PetDetailScreen';
+import { PetFormScreen } from './screens/PetFormScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { EarningsScreen } from './screens/EarningsScreen';
 import { AppointmentFormScreen } from './screens/AppointmentFormScreen';
@@ -144,6 +145,15 @@ function AppNavigator() {
               title: 'Pet Details',
               headerBackTitle: 'Pets',
               headerBackVisible: true,
+              animation: 'slide_from_right',
+              gestureEnabled: true,
+            }}
+          />
+          <Stack.Screen
+            name="PetForm"
+            component={PetFormScreen}
+            options={{
+              headerShown: false,
               animation: 'slide_from_right',
               gestureEnabled: true,
             }}
