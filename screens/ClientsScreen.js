@@ -12,16 +12,17 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
 import { UserContext } from '../context/UserContext';
 import { TabBar } from '../components/TabBar';
 import { colors, spacing, typography } from '../styles/theme';
-import { User, Plus, X, Mail, Phone, Bell, Edit2, Trash2, Dog } from 'lucide-react-native';
+import { User, Plus, X, Trash2, Dog } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
 export const ClientsScreen = ({ navigation }) => {
-  const { fetchClients, createClient, updateClient, deleteClient, refreshUser } = useContext(UserContext);
+  const { fetchClients, createClient, updateClient, deleteClient, refreshUser, pets, updatePet } = useContext(UserContext);
+  const insets = useSafeAreaInsets();
 
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +37,7 @@ export const ClientsScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [notificationPreferences, setNotificationPreferences] = useState('email');
+  const [clientPets, setClientPets] = useState([]);
 
   useEffect(() => {
     loadClients();
@@ -90,6 +92,7 @@ export const ClientsScreen = ({ navigation }) => {
     setEmail(client.email);
     setPhoneNumber(client.phone_number || '');
     setNotificationPreferences(client.notification_preferences || 'email');
+    setClientPets(client.pets || []);
     setModalVisible(true);
   };
 
@@ -97,6 +100,55 @@ export const ClientsScreen = ({ navigation }) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setModalVisible(false);
     setEditingClient(null);
+    setClientPets([]);
+  };
+
+  const handleAssignPet = async (petId) => {
+    if (!editingClient) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    const result = await updatePet(petId, { client_id: editingClient.id });
+
+    if (result.success) {
+      // Add pet to clientPets state
+      const pet = pets.find(p => p.id === petId);
+      if (pet) {
+        setClientPets([...clientPets, result.data]);
+      }
+      await loadClients(); // Refresh to get updated pet counts
+    } else {
+      Alert.alert('Error', result.error || 'Failed to assign pet');
+    }
+  };
+
+  const handleUnassignPet = async (petId) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    Alert.alert(
+      'Unassign Pet',
+      'Remove this pet from the client?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unassign',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await updatePet(petId, { client_id: null });
+
+            if (result.success) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              // Remove pet from clientPets state
+              setClientPets(clientPets.filter(p => p.id !== petId));
+              await loadClients(); // Refresh to get updated pet counts
+            } else {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert('Error', result.error || 'Failed to unassign pet');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleSubmit = async () => {
@@ -190,85 +242,57 @@ export const ClientsScreen = ({ navigation }) => {
     );
   };
 
-  const renderNotificationBadge = (preferences) => {
-    const config = {
-      email: { icon: Mail, color: colors.primary, label: 'Email' },
-      sms: { icon: Bell, color: colors.warning, label: 'SMS' },
-      both: { icon: Bell, color: colors.success, label: 'Email & SMS' },
-      none: { icon: Bell, color: colors.textSecondary, label: 'None' },
-    };
-
-    const { icon: Icon, color, label } = config[preferences] || config.none;
-
-    return (
-      <View style={[styles.notificationBadge, { backgroundColor: color + '20' }]}>
-        <Icon size={12} color={color} />
-        <Text style={[styles.notificationBadgeText, { color }]}>{label}</Text>
-      </View>
-    );
-  };
-
   const renderClientCard = ({ item: client }) => (
     <TouchableOpacity
       style={styles.clientCard}
-      onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+      onPress={() => openEditModal(client)}
       activeOpacity={0.7}
     >
-      <View style={styles.clientHeader}>
-        <View style={styles.clientAvatar}>
-          <User size={24} color={colors.primary} />
-        </View>
-        <View style={styles.clientInfo}>
-          <Text style={styles.clientName}>{client.full_name}</Text>
-          <Text style={styles.clientEmail}>{client.email}</Text>
-          {client.phone_number && (
-            <View style={styles.phoneRow}>
-              <Phone size={12} color={colors.textSecondary} />
-              <Text style={styles.clientPhone}>{client.phone_number}</Text>
+      <View style={styles.clientMainInfo}>
+        <View style={styles.clientTextInfo}>
+          <View style={styles.clientNameRow}>
+            <Text style={styles.clientName}>{client.full_name}</Text>
+            {client.pets && client.pets.length > 0 && (
+              <View style={styles.petsBadge}>
+                <Dog size={12} color={colors.textSecondary} />
+                <Text style={styles.petsBadgeText}>{client.pet_count}</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.clientMetaRow}>
+            <Text style={styles.clientEmail} numberOfLines={1}>{client.email}</Text>
+            {client.phone_number && (
+              <>
+                <Text style={styles.metaSeparator}>•</Text>
+                <Text style={styles.clientPhone} numberOfLines={1}>{client.phone_number}</Text>
+              </>
+            )}
+          </View>
+
+          {client.pets && client.pets.length > 0 && (
+            <View style={styles.petsRow}>
+              {client.pets.slice(0, 3).map((pet, index) => (
+                <Text key={pet.id} style={styles.petName}>
+                  {pet.name}{index < Math.min(client.pets.length - 1, 2) ? ',' : ''}
+                </Text>
+              ))}
+              {client.pets.length > 3 && (
+                <Text style={styles.petName}>+{client.pets.length - 3} more</Text>
+              )}
             </View>
           )}
         </View>
-      </View>
-
-      <View style={styles.clientDetails}>
-        {renderNotificationBadge(client.notification_preferences)}
-
-        {client.pets && client.pets.length > 0 && (
-          <View style={styles.petsInfo}>
-            <Dog size={14} color={colors.textSecondary} />
-            <Text style={styles.petsCount}>
-              {client.pet_count} {client.pet_count === 1 ? 'pet' : 'pets'}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {client.pets && client.pets.length > 0 && (
-        <View style={styles.petsList}>
-          {client.pets.map((pet) => (
-            <View key={pet.id} style={styles.petChip}>
-              <Text style={styles.petChipText}>{pet.name}</Text>
-              {!pet.active && <Text style={styles.petInactive}>(Inactive)</Text>}
-            </View>
-          ))}
-        </View>
-      )}
-
-      <View style={styles.clientActions}>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.editButton]}
-          onPress={() => openEditModal(client)}
-        >
-          <Edit2 size={16} color={colors.primary} />
-          <Text style={styles.editButtonText}>Edit</Text>
-        </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.actionButton, styles.deleteButton]}
-          onPress={() => handleDelete(client)}
+          style={styles.deleteIconButton}
+          onPress={(e) => {
+            e.stopPropagation();
+            handleDelete(client);
+          }}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Trash2 size={16} color={colors.error} />
-          <Text style={styles.deleteButtonText}>Remove</Text>
+          <Trash2 size={18} color={colors.error} />
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -290,58 +314,81 @@ export const ClientsScreen = ({ navigation }) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Clients</Text>
-        </View>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.green} />
         </View>
+        <TabBar currentRoute="Clients" onNavigate={handleNavigate} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Clients</Text>
-        <TouchableOpacity style={styles.addButton} onPress={openCreateModal}>
-          <Plus size={24} color={colors.white} />
+    <>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.headerContainer}>
+          <View style={styles.screenHeader}>
+            <Text style={styles.logo}>CLIENTS</Text>
+            <View style={styles.countChip}>
+              <Text style={styles.countAmount}>{clients.length}</Text>
+              <Text style={styles.countLabel}>{clients.length === 1 ? 'client' : 'clients'}</Text>
+            </View>
+          </View>
+        </View>
+
+        <FlatList
+          data={clients}
+          renderItem={renderClientCard}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={[
+            styles.listContent,
+            clients.length === 0 && styles.emptyListContent
+          ]}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              {renderEmptyState()}
+            </View>
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.primary}
+            />
+          }
+        />
+
+        {/* Floating Action Button */}
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={openCreateModal}
+          hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+          activeOpacity={0.7}
+        >
+          <Plus size={28} color={colors.white} pointerEvents="none" />
         </TouchableOpacity>
-      </View>
 
-      <FlatList
-        data={clients}
-        renderItem={renderClientCard}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={[
-          styles.listContent,
-          clients.length === 0 && styles.emptyListContent
-        ]}
-        ListEmptyComponent={renderEmptyState}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-          />
-        }
-      />
+        <TabBar currentRoute="Clients" onNavigate={handleNavigate} />
+      </SafeAreaView>
 
-      {/* Create/Edit Modal */}
+      {/* Create/Edit Modal - Outside SafeAreaView for proper touch handling */}
       <Modal
         visible={modalVisible}
         animationType="slide"
         transparent={false}
         onRequestClose={closeModal}
       >
-        <SafeAreaView style={styles.modalContainer} edges={['top']}>
-          <View style={styles.modalHeader}>
+        <SafeAreaView style={styles.modalContainer} edges={[]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + 12 }]}>
             <Text style={styles.modalTitle}>
               {editingClient ? 'Edit Client' : 'New Client'}
             </Text>
-            <TouchableOpacity onPress={closeModal} style={styles.closeButton}>
-              <X size={24} color={colors.text} />
+            <TouchableOpacity
+              onPress={closeModal}
+              style={styles.closeButton}
+              hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+            >
+              <X size={20} color={colors.textSecondary} pointerEvents="none" />
             </TouchableOpacity>
           </View>
 
@@ -432,6 +479,64 @@ export const ClientsScreen = ({ navigation }) => {
               </View>
             </View>
 
+            {editingClient && (
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Pets</Text>
+
+                {/* Current Pets */}
+                {clientPets.length > 0 && (
+                  <View style={styles.currentPetsList}>
+                    {clientPets.map((pet) => (
+                      <View key={pet.id} style={styles.currentPetItem}>
+                        <Dog size={16} color={colors.green} />
+                        <Text style={styles.currentPetName}>{pet.name}</Text>
+                        {!pet.active && <Text style={styles.petInactiveTag}>(Inactive)</Text>}
+                        <TouchableOpacity
+                          style={styles.removePetButton}
+                          onPress={() => handleUnassignPet(pet.id)}
+                        >
+                          <X size={16} color={colors.error} pointerEvents="none" />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {/* Add Pet Dropdown */}
+                {(() => {
+                  // Get pets that aren't already assigned to this client
+                  const availablePets = pets.filter(
+                    p => !clientPets.some(cp => cp.id === p.id)
+                  );
+
+                  if (availablePets.length > 0) {
+                    return (
+                      <View style={styles.addPetSection}>
+                        <Text style={styles.addPetLabel}>Add Pet:</Text>
+                        <View style={styles.addPetList}>
+                          {availablePets.map((pet) => (
+                            <TouchableOpacity
+                              key={pet.id}
+                              style={styles.addPetButton}
+                              onPress={() => handleAssignPet(pet.id)}
+                            >
+                              <Plus size={14} color={colors.green} pointerEvents="none" />
+                              <Text style={styles.addPetButtonText}>{pet.name}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </View>
+                    );
+                  } else if (clientPets.length === 0) {
+                    return (
+                      <Text style={styles.noPetsText}>No pets available. Create pets first to assign them to this client.</Text>
+                    );
+                  }
+                  return null;
+                })()}
+              </View>
+            )}
+
             {!editingClient && (
               <View style={styles.infoBox}>
                 <Text style={styles.infoBoxText}>
@@ -456,9 +561,7 @@ export const ClientsScreen = ({ navigation }) => {
           </ScrollView>
         </SafeAreaView>
       </Modal>
-
-      <TabBar currentRoute="Clients" onNavigate={handleNavigate} />
-    </SafeAreaView>
+    </>
   );
 };
 
@@ -467,169 +570,151 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
+  headerContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    backgroundColor: colors.background,
+  },
+  screenHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  listContent: {
+    paddingBottom: 100,
+  },
+  emptyContainer: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  headerTitle: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
+  logo: {
+    fontFamily: 'DMSans_800ExtraBold',
+    fontSize: 24,
+    color: colors.green,
+    letterSpacing: -0.5,
   },
-  addButton: {
-    backgroundColor: colors.primary,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  countChip: {
+    backgroundColor: colors.greenLight,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+  },
+  countAmount: {
+    fontSize: 18,
+    fontFamily: 'DMSans_800ExtraBold',
+    color: colors.green,
+  },
+  countLabel: {
+    fontSize: 12,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.green,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  listContent: {
-    padding: spacing.md,
-  },
   emptyListContent: {
     flexGrow: 1,
   },
-  clientCard: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  clientHeader: {
-    flexDirection: 'row',
-    marginBottom: spacing.sm,
-  },
-  clientAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.primary + '20',
-    alignItems: 'center',
+  fab: {
+    position: 'absolute',
+    bottom: 100,
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.green,
     justifyContent: 'center',
-    marginRight: spacing.md,
+    alignItems: 'center',
+    elevation: 8,
+    shadowColor: colors.green,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    zIndex: 999,
   },
-  clientInfo: {
+  clientCard: {
+    backgroundColor: colors.surface,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  clientMainInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  clientTextInfo: {
     flex: 1,
+    gap: 6,
+  },
+  clientNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   clientName: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
+    fontSize: 16,
+    fontFamily: 'DMSans_600SemiBold',
     color: colors.text,
-    marginBottom: 2,
+  },
+  petsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.greenLight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  petsBadgeText: {
+    fontSize: 11,
+    fontFamily: 'DMSans_600SemiBold',
+    color: colors.green,
+  },
+  clientMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   clientEmail: {
-    fontSize: typography.sizes.sm,
+    fontSize: 12,
+    fontFamily: 'DMSans_400Regular',
     color: colors.textSecondary,
-    marginBottom: 4,
+    flexShrink: 1,
   },
-  phoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  metaSeparator: {
+    fontSize: 12,
+    color: colors.textSecondary,
   },
   clientPhone: {
-    fontSize: typography.sizes.sm,
+    fontSize: 12,
+    fontFamily: 'DMSans_400Regular',
     color: colors.textSecondary,
+    flexShrink: 1,
   },
-  clientDetails: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  notificationBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  notificationBadgeText: {
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.medium,
-  },
-  petsInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  petsCount: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  petsList: {
+  petsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  petChip: {
-    flexDirection: 'row',
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 8,
-    alignItems: 'center',
     gap: 4,
   },
-  petChipText: {
-    fontSize: typography.sizes.sm,
-    color: colors.text,
+  petName: {
+    fontSize: 12,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.green,
   },
-  petInactive: {
-    fontSize: typography.sizes.xs,
-    color: colors.textSecondary,
-  },
-  clientActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  actionButton: {
-    flex: 1,
-    flexDirection: 'row',
+  deleteIconButton: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: spacing.sm,
-    borderRadius: 8,
-  },
-  editButton: {
-    backgroundColor: colors.primary + '15',
-  },
-  editButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.medium,
-    color: colors.primary,
-  },
-  deleteButton: {
+    borderRadius: 18,
     backgroundColor: colors.error + '15',
-  },
-  deleteButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.medium,
-    color: colors.error,
   },
   emptyState: {
     flex: 1,
@@ -638,14 +723,15 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   emptyStateTitle: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
+    fontSize: 20,
+    fontFamily: 'DMSans_700Bold',
     color: colors.text,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
   emptyStateText: {
-    fontSize: typography.sizes.md,
+    fontSize: 14,
+    fontFamily: 'DMSans_400Regular',
     color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: spacing.xl,
@@ -655,36 +741,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.green,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: 14,
     borderRadius: 8,
+    shadowColor: colors.green,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   emptyStateButtonText: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
+    fontSize: 15,
+    fontFamily: 'DMSans_600SemiBold',
     color: colors.white,
   },
   modalContainer: {
     flex: 1,
-    backgroundColor: colors.white,
+    backgroundColor: colors.background,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.background,
   },
   modalTitle: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
+    fontSize: 24,
+    fontFamily: 'DMSans_800ExtraBold',
+    color: colors.green,
+    letterSpacing: -0.5,
   },
   closeButton: {
-    padding: spacing.sm,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   modalContent: {
     flex: 1,
@@ -694,24 +792,30 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   label: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.medium,
+    fontSize: 12,
+    fontFamily: 'DMSans_700Bold',
     color: colors.text,
     marginBottom: spacing.sm,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
-    padding: spacing.md,
-    fontSize: typography.sizes.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: 'DMSans_400Regular',
     color: colors.text,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   fieldNote: {
-    fontSize: typography.sizes.sm,
+    fontSize: 12,
+    fontFamily: 'DMSans_400Regular',
     color: colors.textSecondary,
     marginTop: spacing.xs,
+    fontStyle: 'italic',
   },
   radioGroup: {
     gap: spacing.sm,
@@ -720,46 +824,131 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
-    padding: spacing.md,
-    backgroundColor: colors.white,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
   },
   radioButtonActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary + '10',
+    borderColor: colors.green,
+    backgroundColor: colors.greenLight,
   },
   radioButtonText: {
-    fontSize: typography.sizes.md,
+    fontSize: 14,
+    fontFamily: 'DMSans_500Medium',
     color: colors.text,
   },
   radioButtonTextActive: {
-    color: colors.primary,
-    fontWeight: typography.weights.semibold,
+    color: colors.green,
+    fontFamily: 'DMSans_600SemiBold',
   },
   infoBox: {
-    backgroundColor: colors.primary + '10',
+    backgroundColor: colors.greenLight,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.lg,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.green,
   },
   infoBoxText: {
-    fontSize: typography.sizes.sm,
-    color: colors.primary,
+    fontSize: 13,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.text,
     lineHeight: 20,
   },
   submitButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.green,
     borderRadius: 8,
-    padding: spacing.md,
+    paddingVertical: 16,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
     marginTop: spacing.md,
     marginBottom: spacing.xl,
+    shadowColor: colors.green,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   submitButtonDisabled: {
     opacity: 0.6,
   },
   submitButtonText: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
+    fontSize: 15,
+    fontFamily: 'DMSans_600SemiBold',
     color: colors.white,
+  },
+  currentPetsList: {
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  currentPetItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.greenLight,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.green,
+  },
+  currentPetName: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.text,
+  },
+  petInactiveTag: {
+    fontSize: 11,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+  },
+  removePetButton: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: colors.error + '20',
+  },
+  addPetSection: {
+    marginTop: spacing.sm,
+  },
+  addPetLabel: {
+    fontSize: 13,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+  },
+  addPetList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  addPetButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surface,
+    paddingVertical: 8,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
+  addPetButtonText: {
+    fontSize: 13,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.green,
+  },
+  noPetsText: {
+    fontSize: 13,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingVertical: spacing.md,
   },
 });

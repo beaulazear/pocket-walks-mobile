@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Clock, MapPin, DollarSign, CheckCircle, XCircle, Edit2, Trash2 } from 'lucide-react-native';
+import { Clock, MapPin, DollarSign, CheckCircle, XCircle } from 'lucide-react-native';
 import { theme } from '../styles/theme';
 import { getTodayLocalString } from '../utils/dateHelpers';
 
@@ -8,23 +8,13 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, 
   // Check if walk is completed (has invoice for today)
   const today = getTodayLocalString();
 
-  console.log('=== WalkCard checking completion for appointment:', appointment.id);
-  console.log('=== Today date:', today);
-  console.log('=== Total invoices received:', userInvoices?.length || 0);
-  console.log('=== Invoices for this appointment:', userInvoices?.filter(inv => inv.appointment_id === appointment.id).length || 0);
-
   const todayInvoice = userInvoices?.find(invoice => {
     if (!invoice.date_completed) return false;
     const invoiceDate = invoice.date_completed.slice(0, 10);
-    const matches = invoiceDate === today && invoice.appointment_id === appointment.id && !invoice.cancelled;
-    if (matches) {
-      console.log('=== FOUND MATCHING INVOICE:', invoice.id);
-    }
-    return matches;
+    return invoiceDate === today && invoice.appointment_id === appointment.id && !invoice.cancelled;
   });
 
   const isCompleted = !!todayInvoice;
-  console.log('=== Walk isCompleted:', isCompleted);
   const isCancelled = userInvoices?.some(invoice => {
     if (!invoice.date_completed) return false;
     const invoiceDate = invoice.date_completed.slice(0, 10);
@@ -91,8 +81,14 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, 
   return (
     <TouchableOpacity
       style={[styles.card, isCompleted && styles.completedCard, isCancelled && styles.cancelledCard]}
-      onPress={onPress}
-      activeOpacity={0.7}
+      onPress={() => {
+        // Only allow editing non-completed appointments
+        if (!isCompleted && !isCancelled && onEdit) {
+          onEdit();
+        }
+      }}
+      activeOpacity={isCompleted || isCancelled ? 1 : 0.7}
+      disabled={isCompleted || isCancelled}
     >
       <View style={[styles.typeIndicator, { backgroundColor: walkTypeColor }]} />
 
@@ -112,7 +108,7 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, 
                 <Text style={styles.cancelledText}>Cancelled</Text>
               </View>
             )}
-            {!isCompleted && !isCancelled && (
+            {!isCompleted && !isCancelled && appointment.walk_type && (
               <Text style={[styles.typeBadge, { color: walkTypeColor }]}>
                 {getWalkTypeLabel(appointment.walk_type)}
               </Text>
@@ -138,12 +134,15 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, 
             </View>
           )}
 
-          <View style={styles.detailRow}>
-            <DollarSign size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.detailText}>
-              {todayInvoice ? formatPrice(todayInvoice.compensation) : '$0.00'}
-            </Text>
-          </View>
+          {/* Only show price if walk is completed */}
+          {isCompleted && todayInvoice && (
+            <View style={styles.detailRow}>
+              <DollarSign size={16} color={theme.colors.textSecondary} />
+              <Text style={styles.detailText}>
+                {formatPrice(todayInvoice.compensation)}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Action Buttons - only show if not completed or cancelled */}
@@ -173,32 +172,6 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, 
           </View>
         )}
 
-        {/* Edit/Delete Buttons - always visible */}
-        {(onEdit || onDelete) && (
-          <View style={styles.manageActions}>
-            {onEdit && (
-              <TouchableOpacity
-                style={styles.iconButton}
-                onPress={onEdit}
-                activeOpacity={0.7}
-              >
-                <Edit2 size={18} color={theme.colors.primary} />
-                <Text style={styles.iconButtonText}>Edit</Text>
-              </TouchableOpacity>
-            )}
-
-            {onDelete && (
-              <TouchableOpacity
-                style={styles.iconButton}
-                onPress={onDelete}
-                activeOpacity={0.7}
-              >
-                <Trash2 size={18} color={theme.colors.error} />
-                <Text style={[styles.iconButtonText, { color: theme.colors.error }]}>Delete</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
       </View>
     </TouchableOpacity>
   );
@@ -207,10 +180,12 @@ export const WalkCard = ({ appointment, onComplete, onCancel, onEdit, onDelete, 
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    marginBottom: theme.spacing.md,
-    ...theme.shadows.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)', // Semi-transparent white
+    borderRadius: 0, // No rounded corners for full-width design
+    marginBottom: 0, // Cards touch each other
+    marginHorizontal: 0, // Full width
+    borderBottomWidth: 2,
+    borderBottomColor: 'rgba(0, 0, 0, 0.08)',
     overflow: 'hidden',
   },
   typeIndicator: {
@@ -218,7 +193,8 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: theme.spacing.md,
+    paddingVertical: 18, // Increased for touch-friendly spacing
+    paddingHorizontal: 14,
   },
   header: {
     flexDirection: 'row',
@@ -227,10 +203,11 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   petName: {
-    fontSize: 16,
+    fontSize: 17,
     fontFamily: 'Montserrat-SemiBold',
     color: theme.colors.text,
     flex: 1,
+    lineHeight: 22,
   },
   headerRight: {
     flexDirection: 'row',
@@ -242,102 +219,94 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.sm,
   },
   completedCard: {
-    opacity: 0.85,
-    backgroundColor: '#f0f9f4',
+    opacity: 0.92,
+    backgroundColor: 'rgba(240, 249, 244, 0.95)', // Light green tint
+    borderBottomColor: 'rgba(6, 182, 212, 0.5)', // Cyan border for completed
   },
   cancelledCard: {
-    opacity: 0.6,
-    backgroundColor: '#fef2f2',
+    opacity: 0.7,
+    backgroundColor: 'rgba(254, 242, 242, 0.95)', // Light red tint
+    borderBottomColor: 'rgba(251, 146, 60, 0.5)', // Orange border for cancelled
   },
   completedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#e8f5e9',
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: theme.borderRadius.md,
+    backgroundColor: 'rgba(6, 182, 212, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
     gap: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(6, 182, 212, 0.3)',
   },
   completedText: {
     fontSize: 12,
     fontFamily: 'Montserrat-SemiBold',
-    color: theme.colors.success,
+    color: '#06B6D4',
+    letterSpacing: 0.3,
   },
   cancelledBadge: {
-    backgroundColor: '#ffebee',
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: theme.borderRadius.md,
+    backgroundColor: 'rgba(251, 146, 60, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 146, 60, 0.3)',
   },
   cancelledText: {
     fontSize: 12,
     fontFamily: 'Montserrat-SemiBold',
-    color: theme.colors.error,
+    color: '#FB923C',
+    letterSpacing: 0.3,
   },
   details: {
-    marginBottom: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+    gap: 6,
   },
   detailRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing.xs,
+    alignItems: 'flex-start',
+    gap: 6,
   },
   detailText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Montserrat-Regular',
     color: theme.colors.textSecondary,
-    marginLeft: theme.spacing.sm,
     flex: 1,
+    lineHeight: 19,
   },
   actions: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
   },
   button: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: theme.spacing.sm,
+    minHeight: 44, // Touch-friendly height (iOS HIG standard)
+    paddingVertical: 12,
     paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
+    borderRadius: 12,
     gap: theme.spacing.xs,
   },
   completeButton: {
     backgroundColor: theme.colors.success,
   },
   completeButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: 'Montserrat-SemiBold',
     color: theme.colors.surface,
   },
   cancelButton: {
     backgroundColor: theme.colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: theme.colors.error,
   },
   cancelButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: 'Montserrat-SemiBold',
     color: theme.colors.error,
-  },
-  manageActions: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-    paddingTop: theme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    marginTop: theme.spacing.sm,
-  },
-  iconButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    paddingVertical: theme.spacing.xs,
-  },
-  iconButtonText: {
-    fontSize: 14,
-    fontFamily: 'Montserrat-Medium',
-    color: theme.colors.primary,
   },
 });

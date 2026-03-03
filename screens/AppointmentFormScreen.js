@@ -172,7 +172,6 @@ export const AppointmentFormScreen = ({ route, navigation }) => {
     if (selectedDate) {
       // Format date in LOCAL timezone to avoid UTC conversion issues
       const dateString = formatLocalDate(selectedDate);
-      console.log('=== Date picker selected:', dateString);
       setFormData(prev => ({ ...prev, appointment_date: dateString }));
     }
   };

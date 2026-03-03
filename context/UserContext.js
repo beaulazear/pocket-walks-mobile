@@ -96,14 +96,18 @@ export const UserProvider = ({ children }) => {
   /**
    * Sign up new user
    */
-  const signup = async (username, password, name) => {
+  const signup = async (username, email, password, passwordConfirmation, name) => {
     try {
-      const data = await safeApiCall(`${API_URL}/signup`, {
+      const data = await safeApiCall(`${API_URL}/users`, {
         method: 'POST',
         body: JSON.stringify({
           username,
+          email_address: email,
           password,
-          name
+          password_confirmation: passwordConfirmation,
+          name,
+          uses_pocket_walks: true,
+          registered_from_app: 'pocket_walks'
         }),
       });
 
@@ -397,8 +401,12 @@ export const UserProvider = ({ children }) => {
 
   /**
    * Complete a walk for a specific date by creating an invoice
+   * @param {number} appointmentId - ID of the appointment
+   * @param {string} date - Date string (YYYY-MM-DD)
+   * @param {number} offset - Additional charge or discount (can be negative)
+   * @param {number} duration - Actual walk duration (30, 45, or 60 minutes)
    */
-  const completeWalk = async (appointmentId, date) => {
+  const completeWalk = async (appointmentId, date, offset = 0, duration = null) => {
     if (!user?.token) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -411,13 +419,16 @@ export const UserProvider = ({ children }) => {
         return { success: false, error: 'Appointment not found' };
       }
 
+      // Use provided duration or fall back to appointment duration
+      const actualDuration = duration || appointment.duration;
+
       // Calculate base compensation based on duration
       let compensation = 0;
-      if (appointment.duration === 30) {
+      if (actualDuration === 30) {
         compensation = user.thirty || 0;
-      } else if (appointment.duration === 45) {
+      } else if (actualDuration === 45) {
         compensation = user.fortyfive || 0;
-      } else if (appointment.duration === 60) {
+      } else if (actualDuration === 60) {
         compensation = user.sixty || 0;
       }
 
@@ -431,6 +442,9 @@ export const UserProvider = ({ children }) => {
         compensation += user.sibling_rate || 0;
       }
 
+      // Add offset (additional charges or discounts)
+      compensation += offset;
+
       // Create invoice data
       const invoiceData = {
         pet_id: appointment.pet_id,
@@ -438,7 +452,7 @@ export const UserProvider = ({ children }) => {
         date_completed: new Date().toISOString(),  // Current timestamp (matches web app)
         paid: false,
         compensation,
-        title: `${appointment.duration} min ${walkType} walk`
+        title: `${actualDuration} min ${walkType} walk`
       };
 
       // Create the invoice (this marks the walk as complete)
@@ -625,6 +639,98 @@ export const UserProvider = ({ children }) => {
     } catch (error) {
       console.error('=== Failed to mark invoice(s) as paid:', error);
       logger.error('Failed to mark invoice(s) as paid:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      return {
+        success: false,
+        error: handleApiError(error)
+      };
+    }
+  };
+
+  /**
+   * Create a new invoice manually
+   * @param {object} invoiceData - Invoice details (appointment_id, pet_id, title, compensation, date_completed, paid)
+   * @returns {Promise<{success: boolean, data?: object, error?: string}>}
+   */
+  const createInvoice = async (invoiceData) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      console.log('=== Creating invoice:', invoiceData);
+
+      const data = await safeAuthApiCall(
+        `${API_URL}/invoices`,
+        user.token,
+        {
+          method: 'POST',
+          body: JSON.stringify({ invoice: invoiceData }),
+        }
+      );
+
+      console.log('=== Invoice created successfully:', data.id);
+
+      // Refresh user data to get updated invoices
+      await refreshUser();
+
+      logger.info('Invoice created successfully');
+      return { success: true, data };
+    } catch (error) {
+      console.error('=== Failed to create invoice:', error);
+      logger.error('Failed to create invoice:', error);
+
+      if (requiresLogout(error)) {
+        await logout();
+      }
+
+      let errorMessage = handleApiError(error);
+      if (error.data?.errors && Array.isArray(error.data.errors)) {
+        errorMessage = error.data.errors.join(', ');
+      }
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  };
+
+  /**
+   * Delete an invoice
+   * @param {number} invoiceId - ID of the invoice to delete
+   * @returns {Promise<{success: boolean, error?: string}>}
+   */
+  const deleteInvoice = async (invoiceId) => {
+    if (!user?.token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    try {
+      console.log('=== Deleting invoice:', invoiceId);
+
+      await safeAuthApiCall(
+        `${API_URL}/invoices/${invoiceId}`,
+        user.token,
+        {
+          method: 'DELETE',
+        }
+      );
+
+      console.log('=== Invoice deleted successfully');
+
+      // Refresh user data to get updated invoices
+      await refreshUser();
+
+      logger.info('Invoice deleted successfully');
+      return { success: true };
+    } catch (error) {
+      console.error('=== Failed to delete invoice:', error);
+      logger.error('Failed to delete invoice:', error);
 
       if (requiresLogout(error)) {
         await logout();
@@ -1133,6 +1239,26 @@ export const UserProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Update appointment in local state without API call
+   * Used when the API call is made elsewhere (e.g., CancellationModal)
+   * @param {object} updatedAppointment - The updated appointment object
+   */
+  const updateAppointmentInState = (updatedAppointment) => {
+    if (!user) return;
+
+    setUser(prevUser => {
+      const updatedAppointments = prevUser.appointments.map(apt =>
+        apt.id === updatedAppointment.id ? updatedAppointment : apt
+      );
+
+      return {
+        ...prevUser,
+        appointments: updatedAppointments
+      };
+    });
+  };
+
   const value = {
     user,
     loading,
@@ -1151,11 +1277,14 @@ export const UserProvider = ({ children }) => {
     fetchAppointments,
     createAppointment,
     updateAppointment,
+    updateAppointmentInState,
     deleteAppointment,
     completeWalk,
     cancelWalk,
     fetchInvoices,
     markInvoicesPaid,
+    createInvoice,
+    deleteInvoice,
     fetchEarnings,
     createPetSit,
     updatePetSit,

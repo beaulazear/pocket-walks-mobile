@@ -89,75 +89,79 @@ export const PetsScreen = ({ navigation }) => {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.title}>My Pets</Text>
-        <Text style={styles.subtitle}>
-          {filteredPets.length === 0
-            ? `No ${filter} pets`
-            : filteredPets.length === 1
-            ? '1 pet'
-            : `${filteredPets.length} pets`}
-        </Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <FlatList
+        data={filteredPets}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={({ item }) => (
+          <PetCard pet={item} onPress={() => handlePetPress(item)} />
+        )}
+        ListHeaderComponent={(
+          <View style={styles.headerContainer}>
+            {/* Header */}
+            <View style={styles.screenHeader}>
+              <Text style={styles.logo}>PETS</Text>
+              <View style={styles.countChip}>
+                <Text style={styles.countAmount}>{filteredPets.length}</Text>
+                <Text style={styles.countLabel}>{filteredPets.length === 1 ? 'pet' : 'pets'}</Text>
+              </View>
+            </View>
 
-      {/* Filter Buttons */}
-      <View style={styles.filterContainer}>
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'active' && styles.filterButtonActive]}
-          onPress={() => handleFilterChange('active')}
-        >
-          <Text style={[styles.filterButtonText, filter === 'active' && styles.filterButtonTextActive]}>
-            Active
-          </Text>
-        </TouchableOpacity>
+            {/* Filter Buttons */}
+            <View style={styles.filterContainer}>
+              <TouchableOpacity
+                style={[styles.filterButton, filter === 'active' && styles.filterButtonActive]}
+                onPress={() => handleFilterChange('active')}
+              >
+                <Text style={[styles.filterButtonText, filter === 'active' && styles.filterButtonTextActive]}>
+                  Active
+                </Text>
+              </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'inactive' && styles.filterButtonActive]}
-          onPress={() => handleFilterChange('inactive')}
-        >
-          <Text style={[styles.filterButtonText, filter === 'inactive' && styles.filterButtonTextActive]}>
-            Inactive
-          </Text>
-        </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.filterButton, filter === 'inactive' && styles.filterButtonActive]}
+                onPress={() => handleFilterChange('inactive')}
+              >
+                <Text style={[styles.filterButtonText, filter === 'inactive' && styles.filterButtonTextActive]}>
+                  Inactive
+                </Text>
+              </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
-          onPress={() => handleFilterChange('all')}
-        >
-          <Text style={[styles.filterButtonText, filter === 'all' && styles.filterButtonTextActive]}>
-            All
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {filteredPets.length === 0 ? (
-        <EmptyState
-          icon={Dog}
-          title={pets.length === 0 ? 'No pets yet' : `No ${filter} pets`}
-          message={
-            pets.length === 0
-              ? 'Your pets will appear here once they\'re added to your account.'
-              : `You don't have any ${filter} pets.`
-          }
-        />
-      ) : (
-        <FlatList
-          data={filteredPets}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => (
-            <PetCard pet={item} onPress={() => handlePetPress(item)} />
-          )}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor={theme.colors.primary}
+              <TouchableOpacity
+                style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+                onPress={() => handleFilterChange('all')}
+              >
+                <Text style={[styles.filterButtonText, filter === 'all' && styles.filterButtonTextActive]}>
+                  All
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <EmptyState
+              icon={Dog}
+              title={pets.length === 0 ? 'No pets yet' : `No ${filter} pets`}
+              message={
+                pets.length === 0
+                  ? 'Your pets will appear here once they\'re added to your account.'
+                  : `You don't have any ${filter} pets.`
+              }
             />
-          }
-        />
-      )}
+          </View>
+        }
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={theme.colors.primary}
+          />
+        }
+      />
+
+      <TabBar currentRoute="Pets" onNavigate={handleNavigate} />
 
       {/* Floating Action Button */}
       <TouchableOpacity
@@ -166,11 +170,11 @@ export const PetsScreen = ({ navigation }) => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           navigation.navigate('PetForm', { mode: 'create' });
         }}
+        hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+        activeOpacity={0.7}
       >
-        <Plus size={28} color={theme.colors.surface} />
+        <Plus size={28} color={theme.colors.surface} pointerEvents="none" />
       </TouchableOpacity>
-
-      <TabBar currentRoute="Pets" onNavigate={handleNavigate} />
     </SafeAreaView>
   );
 };
@@ -180,6 +184,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
+  headerContainer: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.lg,
+    backgroundColor: theme.colors.background,
+    marginBottom: 0,
+  },
+  listContent: {
+    paddingBottom: 100,
+  },
+  emptyContainer: {
+    paddingHorizontal: theme.spacing.lg,
+    marginTop: theme.spacing.lg,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -188,56 +205,67 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: theme.spacing.md,
     fontSize: 14,
-    fontFamily: 'Montserrat-Regular',
+    fontFamily: 'DMSans_400Regular',
     color: theme.colors.textSecondary,
   },
-  header: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingBottom: theme.spacing.md,
+  screenHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing.lg,
   },
-  title: {
-    fontSize: 28,
-    fontFamily: 'Montserrat-Bold',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.xs,
+  logo: {
+    fontFamily: 'DMSans_800ExtraBold',
+    fontSize: 24,
+    color: theme.colors.green,
+    letterSpacing: -0.5,
   },
-  subtitle: {
-    fontSize: 14,
-    fontFamily: 'Montserrat-Regular',
-    color: theme.colors.textSecondary,
+  countChip: {
+    backgroundColor: theme.colors.greenLight,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  list: {
-    padding: theme.spacing.lg,
-    paddingTop: 0,
+  countAmount: {
+    fontSize: 18,
+    fontFamily: 'DMSans_800ExtraBold',
+    color: theme.colors.green,
+  },
+  countLabel: {
+    fontSize: 12,
+    fontFamily: 'DMSans_500Medium',
+    color: theme.colors.green,
   },
   filterContainer: {
     flexDirection: 'row',
-    paddingHorizontal: theme.spacing.lg,
-    paddingBottom: theme.spacing.md,
     gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
   },
   filterButton: {
     flex: 1,
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
-    backgroundColor: theme.colors.surface,
+    borderRadius: 8,
+    backgroundColor: theme.colors.white,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   filterButtonActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.green,
+    borderColor: theme.colors.green,
   },
   filterButtonText: {
     fontSize: 14,
-    fontFamily: 'Montserrat-Medium',
+    fontFamily: 'DMSans_500Medium',
     color: theme.colors.text,
   },
   filterButtonTextActive: {
-    color: theme.colors.surface,
-    fontFamily: 'Montserrat-SemiBold',
+    color: theme.colors.white,
+    fontFamily: 'DMSans_600SemiBold',
   },
   fab: {
     position: 'absolute',

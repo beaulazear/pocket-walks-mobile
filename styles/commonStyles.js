@@ -32,18 +32,17 @@ export const commonStyles = StyleSheet.create({
 
   // Button styles
   button: {
-    backgroundColor: colors.primary,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.md,
+    backgroundColor: colors.green,
+    borderRadius: 12,
+    paddingVertical: 16,
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.sm,
   },
   buttonText: {
-    color: colors.surface,
-    fontSize: typography.sizes.md,
-    fontFamily: typography.families.semibold,
+    color: colors.white,
+    fontSize: 16,
+    fontFamily: 'DMSans_700Bold',
   },
   buttonSecondary: {
     backgroundColor: colors.surface,
@@ -59,27 +58,27 @@ export const commonStyles = StyleSheet.create({
 
   // Input styles
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
+    borderRadius: 12,
+    paddingVertical: 14,
     paddingHorizontal: spacing.md,
-    fontSize: typography.sizes.md,
-    fontFamily: typography.families.regular,
-    color: colors.text,
+    fontSize: 15,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.dark,
   },
   inputFocused: {
-    borderColor: colors.primary,
+    borderColor: colors.green,
     borderWidth: 2,
   },
   inputError: {
     borderColor: colors.error,
   },
   label: {
-    fontSize: typography.sizes.sm,
-    fontFamily: typography.families.medium,
-    color: colors.text,
+    fontSize: 14,
+    fontFamily: 'DMSans_600SemiBold',
+    color: colors.dark,
     marginBottom: spacing.xs,
   },
   errorText: {

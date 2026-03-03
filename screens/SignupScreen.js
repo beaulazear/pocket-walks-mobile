@@ -11,6 +11,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChevronLeft } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
 import { LoadingIndicator } from '../components/LoadingIndicator';
@@ -20,6 +21,7 @@ import { commonStyles } from '../styles/commonStyles';
 export const SignupScreen = ({ navigation }) => {
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,9 +29,17 @@ export const SignupScreen = ({ navigation }) => {
   const { signup } = useContext(UserContext);
 
   const handleSignup = async () => {
-    if (!name || !username || !password || !confirmPassword) {
+    if (!name || !username || !email || !password || !confirmPassword) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       Alert.alert('Missing Information', 'Please fill in all fields');
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Alert.alert('Invalid Email', 'Please enter a valid email address');
       return;
     }
 
@@ -48,7 +58,7 @@ export const SignupScreen = ({ navigation }) => {
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    const result = await signup(username, password, name);
+    const result = await signup(username, email, password, confirmPassword, name);
 
     setLoading(false);
 
@@ -70,18 +80,31 @@ export const SignupScreen = ({ navigation }) => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
       >
+        {/* Back Button */}
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate('Landing');
+          }}
+        >
+          <ChevronLeft size={24} color={colors.dark} strokeWidth={2.5} />
+          <Text style={styles.backButtonText}>Back</Text>
+        </TouchableOpacity>
+
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.content}>
+            <Text style={styles.logo}>SCOOPERS</Text>
             <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Sign up to get started</Text>
+            <Text style={styles.subtitle}>Join the walker community</Text>
 
             <View style={styles.form}>
               <View style={styles.inputGroup}>
@@ -107,6 +130,20 @@ export const SignupScreen = ({ navigation }) => {
                   onChangeText={setUsername}
                   autoCapitalize="none"
                   autoComplete="username"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={commonStyles.label}>Email</Text>
+                <TextInput
+                  style={commonStyles.input}
+                  placeholder="Enter your email"
+                  placeholderTextColor={colors.textSecondary}
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
                 />
               </View>
 
@@ -161,10 +198,21 @@ export const SignupScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.pageBg,
   },
   keyboardView: {
     flex: 1,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  backButtonText: {
+    fontSize: 16,
+    fontFamily: 'DMSans_600SemiBold',
+    color: colors.dark,
   },
   scrollContent: {
     flexGrow: 1,
@@ -173,17 +221,27 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.xl,
   },
+  logo: {
+    fontFamily: 'DMSans_800ExtraBold',
+    fontSize: 32,
+    color: colors.green,
+    letterSpacing: -0.5,
+    marginBottom: spacing.lg,
+    textAlign: 'center',
+  },
   title: {
-    fontSize: typography.sizes.xxl,
-    fontFamily: typography.families.bold,
-    color: colors.text,
+    fontSize: 24,
+    fontFamily: 'DMSans_700Bold',
+    color: colors.dark,
     marginBottom: spacing.sm,
+    textAlign: 'center',
   },
   subtitle: {
-    fontSize: typography.sizes.md,
-    fontFamily: typography.families.regular,
-    color: colors.textSecondary,
+    fontSize: 15,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.gray,
     marginBottom: spacing.xl,
+    textAlign: 'center',
   },
   form: {
     gap: spacing.lg,
@@ -197,13 +255,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   loginText: {
-    fontSize: typography.sizes.md,
-    fontFamily: typography.families.regular,
-    color: colors.textSecondary,
+    fontSize: 14,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.gray,
   },
   loginLink: {
-    fontSize: typography.sizes.md,
-    fontFamily: typography.families.semibold,
-    color: colors.primary,
+    fontSize: 14,
+    fontFamily: 'DMSans_600SemiBold',
+    color: colors.green,
   },
 });

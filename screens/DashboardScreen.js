@@ -11,7 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
 import { Calendar } from 'react-native-calendars';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, CalendarDays, TrendingUp, Edit2, Trash2, DollarSign, Receipt, Repeat, Dog } from 'lucide-react-native';
+import { Calendar as CalendarIcon, CalendarDays, Edit2, Trash2, DollarSign, Receipt, Repeat, Dog } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { UserContext } from '../context/UserContext';
 import { TabBar } from '../components/TabBar';
@@ -20,30 +20,18 @@ import { colors, spacing, typography, borderRadius, shadows } from '../styles/th
 import { commonStyles } from '../styles/commonStyles';
 import { getTodayLocalString, extractDatePart } from '../utils/dateHelpers';
 
-export const DashboardScreen = ({ navigation }) => {
+export const DashboardScreen = ({ navigation, hideHeader = false, headerComponent = null }) => {
   const { user, refreshUser, deleteAppointment, deletePetSit } = useContext(UserContext);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState(getTodayString());
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [markedDates, setMarkedDates] = useState({});
-  const [monthStats, setMonthStats] = useState({ totalWalks: 0, totalEarnings: 0 });
-  const [yearStats, setYearStats] = useState({
-    totalIncome: 0,
-    weeklyRecurring: 0,
-    yearlyRecurring: 0,
-    monthlyAverage: 0,
-    weeklyAverage: 0,
-    estimatedYearlyTotal: 0,
-  });
 
   useEffect(() => {
     if (user?.appointments) {
       calculateMarkedDates();
-      calculateMonthStats();
-      calculateYearStats();
     }
-  }, [user?.appointments, user?.invoices, selectedDate, selectedYear]);
+  }, [user?.appointments, selectedDate]);
 
   // Get today's date string in YYYY-MM-DD format
   function getTodayString() {
@@ -203,156 +191,6 @@ export const DashboardScreen = ({ navigation }) => {
   };
 
   // Calculate yearly financial stats (matching web app logic)
-  const calculateYearStats = () => {
-    if (!user?.invoices || !user?.appointments) {
-      setYearStats({
-        totalIncome: 0,
-        weeklyRecurring: 0,
-        yearlyRecurring: 0,
-        monthlyAverage: 0,
-        weeklyAverage: 0,
-        estimatedYearlyTotal: 0,
-      });
-      return;
-    }
-
-    const currentYear = new Date().getFullYear();
-
-    // Filter invoices for selected year
-    const yearInvoices = user.invoices.filter(inv => {
-      if (!inv.date_completed || inv.cancelled) return false;
-      const invDate = new Date(inv.date_completed);
-      return invDate.getFullYear() === selectedYear;
-    });
-
-    const totalIncome = yearInvoices.reduce((sum, inv) => sum + (inv.compensation || 0), 0);
-
-    // Calculate daily average
-    let dailyAverage;
-    if (selectedYear < currentYear) {
-      // For past years, divide by full year
-      const isLeapYear = new Date(selectedYear, 1, 29).getMonth() === 1;
-      const daysInYear = isLeapYear ? 366 : 365;
-      dailyAverage = totalIncome / daysInYear;
-    } else {
-      // For current year, divide by days passed
-      const startOfYear = new Date(selectedYear, 0, 1);
-      const today = new Date();
-      const daysPassed = Math.ceil((today - startOfYear) / (1000 * 60 * 60 * 24)) + 1;
-      dailyAverage = daysPassed > 0 ? totalIncome / daysPassed : 0;
-    }
-
-    const weeklyAverage = Math.round(dailyAverage * 7);
-    const monthlyAverage = Math.round(dailyAverage * 30.44);
-
-    // Calculate estimated yearly total (based on actual performance)
-    let estimatedYearlyTotal;
-    if (selectedYear < currentYear) {
-      // For past years, the total is final (not estimated)
-      estimatedYearlyTotal = totalIncome;
-    } else {
-      // For current year, project based on daily average
-      const isLeapYear = new Date(selectedYear, 1, 29).getMonth() === 1;
-      const daysInYear = isLeapYear ? 366 : 365;
-      estimatedYearlyTotal = Math.round(dailyAverage * daysInYear);
-    }
-
-    // Calculate recurring revenue - matching web app logic exactly
-    let weeklyTotal = 0;
-    const recurringAppointments = user.appointments.filter(apt =>
-      apt.recurring && !apt.canceled
-    );
-
-    recurringAppointments.forEach(appointment => {
-      // Calculate rate based on duration
-      let rate = 0;
-      const duration = appointment.duration;
-
-      if (duration === 30) {
-        rate = user.thirty || 0;
-      } else if (duration === 45) {
-        rate = user.fortyfive || 0;
-      } else if (duration === 60) {
-        rate = user.sixty || 0;
-      }
-
-      // Apply walk type upcharges (ADD to base rate, not replace)
-      if (appointment.walk_type === 'solo') {
-        rate += (user.solo_rate || 0);
-      } else if (appointment.walk_type === 'training') {
-        rate += (user.training_rate || 0);
-      } else if (appointment.walk_type === 'sibling') {
-        rate += (user.sibling_rate || 0);
-      }
-      // group walk type has no upcharge
-
-      // Count days per week
-      let daysPerWeek = 0;
-      if (appointment.monday) daysPerWeek++;
-      if (appointment.tuesday) daysPerWeek++;
-      if (appointment.wednesday) daysPerWeek++;
-      if (appointment.thursday) daysPerWeek++;
-      if (appointment.friday) daysPerWeek++;
-      if (appointment.saturday) daysPerWeek++;
-      if (appointment.sunday) daysPerWeek++;
-
-      // Add to weekly total
-      weeklyTotal += rate * daysPerWeek;
-    });
-
-    const weeklyRecurring = Math.round(weeklyTotal);
-    const yearlyRecurring = Math.round(weeklyTotal * 52);
-
-    console.log('=== Financial Stats ===');
-    console.log('Selected Year:', selectedYear);
-    console.log('Total Invoices:', yearInvoices.length);
-    console.log('Total Income:', totalIncome);
-    console.log('Recurring Appointments:', recurringAppointments.length);
-    console.log('Weekly Recurring:', weeklyRecurring);
-    console.log('Yearly Recurring:', yearlyRecurring);
-    console.log('Estimated Yearly Total:', estimatedYearlyTotal);
-
-    setYearStats({
-      totalIncome,
-      weeklyRecurring,
-      yearlyRecurring,
-      monthlyAverage,
-      weeklyAverage,
-      estimatedYearlyTotal,
-    });
-  };
-
-  // Calculate current month stats
-  const calculateMonthStats = () => {
-    if (!user?.appointments || !user?.invoices) return;
-
-    const [year, month] = selectedDate.split('-');
-    const firstDay = new Date(year, month - 1, 1);
-    const lastDay = new Date(year, month, 0);
-
-    let totalWalks = 0;
-    let totalEarnings = 0;
-
-    // Count walks in this month
-    for (let day = 1; day <= lastDay.getDate(); day++) {
-      const dateString = `${year}-${month.padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
-      const appointments = getAppointmentsForDate(dateString);
-      totalWalks += appointments.length;
-    }
-
-    // Calculate earnings for this month
-    totalEarnings = user.invoices
-      .filter(invoice => {
-        if (!invoice.date_completed) return false;
-        const invoiceDate = new Date(invoice.date_completed);
-        return invoiceDate.getMonth() === parseInt(month) - 1 &&
-               invoiceDate.getFullYear() === parseInt(year);
-      })
-      .reduce((sum, invoice) => sum + (invoice.compensation || 0), 0);
-
-    setMonthStats({ totalWalks, totalEarnings });
-  };
-
   const handleRefresh = async () => {
     setRefreshing(true);
     await refreshUser();
@@ -367,19 +205,6 @@ export const DashboardScreen = ({ navigation }) => {
   const handleTodayPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     navigation.navigate('Today');
-  };
-
-  const handlePreviousYear = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedYear(prev => prev - 1);
-  };
-
-  const handleNextYear = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const currentYear = new Date().getFullYear();
-    if (selectedYear < currentYear) {
-      setSelectedYear(prev => prev + 1);
-    }
   };
 
   const handleNavigate = (screenName) => {
@@ -536,39 +361,29 @@ export const DashboardScreen = ({ navigation }) => {
     return types[walkType] || walkType;
   };
 
-  return (
-    <SafeAreaView style={styles.container} edges={[]}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <Text style={styles.headerTitle}>Overview</Text>
-        <TouchableOpacity
-          style={styles.todayButton}
-          onPress={handleTodayPress}
-        >
-          <CalendarDays size={20} color={colors.primary} />
-          <Text style={styles.todayButtonText}>Today</Text>
-        </TouchableOpacity>
-      </View>
+  const content = (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+      }
+    >
+      {/* Custom Header Component (e.g., from ScheduleScreen) */}
+      {headerComponent}
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
-        }
-      >
-        {/* Month Stats */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <CalendarDays size={24} color={colors.primary} />
-            <Text style={styles.statValue}>{monthStats.totalWalks}</Text>
-            <Text style={styles.statLabel}>Walks This Month</Text>
-          </View>
-          <View style={styles.statCard}>
-            <TrendingUp size={24} color={colors.success} />
-            <Text style={styles.statValue}>{formatCurrency(monthStats.totalEarnings)}</Text>
-            <Text style={styles.statLabel}>Earned This Month</Text>
-          </View>
+      {/* Header */}
+      {!hideHeader && !headerComponent && (
+        <View style={styles.screenHeader}>
+          <Text style={styles.logo}>SCOOPERS</Text>
+          <TouchableOpacity
+            style={styles.todayButton}
+            onPress={handleTodayPress}
+          >
+            <CalendarDays size={20} color={colors.primary} strokeWidth={2} />
+            <Text style={styles.todayButtonText}>Today</Text>
+          </TouchableOpacity>
         </View>
-
+      )}
         {/* Calendar */}
         <View style={commonStyles.card}>
           <Calendar
@@ -792,112 +607,16 @@ export const DashboardScreen = ({ navigation }) => {
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* Financial Overview */}
-        <View style={commonStyles.card}>
-          <Text style={styles.sectionTitle}>
-            <TrendingUp size={20} color={colors.primary} /> Financial Overview
-          </Text>
-
-          {/* Year Selector */}
-          <View style={styles.yearSelector}>
-            <TouchableOpacity
-              style={styles.yearButton}
-              onPress={handlePreviousYear}
-            >
-              <ChevronLeft size={20} color={colors.text} />
-            </TouchableOpacity>
-            <Text style={styles.yearDisplay}>{selectedYear}</Text>
-            <TouchableOpacity
-              style={[
-                styles.yearButton,
-                selectedYear >= new Date().getFullYear() && styles.yearButtonDisabled
-              ]}
-              onPress={handleNextYear}
-              disabled={selectedYear >= new Date().getFullYear()}
-            >
-              <ChevronRight size={20} color={selectedYear >= new Date().getFullYear() ? colors.border : colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Recurring Revenue */}
-          <View style={styles.recurringGrid}>
-            <View style={[styles.recurringCard, styles.recurringCardWeekly]}>
-              <View style={styles.recurringHeader}>
-                <View style={[styles.recurringIcon, styles.recurringIconWeekly]}>
-                  <CalendarDays size={24} color={colors.surface} />
-                </View>
-                <Text style={styles.recurringLabel}>Weekly Recurring</Text>
-              </View>
-              <Text style={styles.recurringDetail}>From recurring walks</Text>
-              <Text style={styles.recurringAmount}>${yearStats.weeklyRecurring.toLocaleString()}</Text>
-            </View>
-
-            <View style={[styles.recurringCard, styles.recurringCardYearly]}>
-              <View style={styles.recurringHeader}>
-                <View style={[styles.recurringIcon, styles.recurringIconYearly]}>
-                  <TrendingUp size={24} color={colors.surface} />
-                </View>
-                <Text style={styles.recurringLabel}>Yearly Projection</Text>
-              </View>
-              <Text style={styles.recurringDetail}>52 weeks projected</Text>
-              <Text style={styles.recurringAmount}>${yearStats.yearlyRecurring.toLocaleString()}</Text>
-            </View>
-          </View>
-
-          {/* Stats Grid */}
-          <View style={styles.financialStatsGrid}>
-            <View style={styles.financialStatCard}>
-              <View style={styles.financialStatIcon}>
-                <DollarSign size={20} color={colors.surface} />
-              </View>
-              <View style={styles.financialStatContent}>
-                <Text style={styles.financialStatLabel}>
-                  {selectedYear < new Date().getFullYear()
-                    ? `Total Income ${selectedYear}`
-                    : 'Total Income This Year'}
-                </Text>
-                <Text style={styles.financialStatValue}>${yearStats.totalIncome.toLocaleString()}</Text>
-              </View>
-            </View>
-
-            <View style={styles.financialStatCard}>
-              <View style={styles.financialStatIcon}>
-                <CalendarDays size={20} color={colors.surface} />
-              </View>
-              <View style={styles.financialStatContent}>
-                <Text style={styles.financialStatLabel}>Monthly Average</Text>
-                <Text style={styles.financialStatValue}>${yearStats.monthlyAverage.toLocaleString()}</Text>
-              </View>
-            </View>
-
-            <View style={styles.financialStatCard}>
-              <View style={styles.financialStatIcon}>
-                <CalendarDays size={20} color={colors.surface} />
-              </View>
-              <View style={styles.financialStatContent}>
-                <Text style={styles.financialStatLabel}>Weekly Average</Text>
-                <Text style={styles.financialStatValue}>${yearStats.weeklyAverage.toLocaleString()}</Text>
-              </View>
-            </View>
-
-            <View style={styles.financialStatCard}>
-              <View style={styles.financialStatIcon}>
-                <TrendingUp size={20} color={colors.surface} />
-              </View>
-              <View style={styles.financialStatContent}>
-                <Text style={styles.financialStatLabel}>
-                  {selectedYear < new Date().getFullYear()
-                    ? `Total Yearly Income`
-                    : 'Estimated Yearly Total'}
-                </Text>
-                <Text style={styles.financialStatValue}>${yearStats.estimatedYearlyTotal.toLocaleString()}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
       </ScrollView>
+  );
 
+  if (hideHeader) {
+    return <View style={{ flex: 1 }}>{content}</View>;
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {content}
       <TabBar currentRoute="Dashboard" onNavigate={handleNavigate} />
     </SafeAreaView>
   );
@@ -908,20 +627,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    backgroundColor: colors.surface,
-    paddingBottom: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+  screenHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: spacing.lg,
   },
-  headerTitle: {
-    fontSize: typography.sizes.xl,
-    fontFamily: typography.families.bold,
-    color: colors.text,
+  logo: {
+    fontFamily: typography.families.extrabold,
+    fontSize: 24,
+    color: colors.green,
+    letterSpacing: -0.5,
   },
   todayButton: {
     flexDirection: 'row',
@@ -938,33 +654,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   content: {
-    padding: spacing.md,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    alignItems: 'center',
-    ...shadows.sm,
-  },
-  statValue: {
-    fontSize: typography.sizes.xl,
-    fontFamily: typography.families.bold,
-    color: colors.text,
-    marginTop: spacing.xs,
-  },
-  statLabel: {
-    fontSize: typography.sizes.sm,
-    fontFamily: typography.families.regular,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.xs,
+    padding: spacing.lg,
   },
   calendar: {
     borderRadius: borderRadius.md,
@@ -1092,136 +782,6 @@ const styles = StyleSheet.create({
     color: colors.surface,
     fontSize: typography.sizes.sm,
     fontFamily: typography.families.bold,
-  },
-  // Financial Overview Styles
-  yearSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  yearButton: {
-    width: 40,
-    height: 40,
-    borderRadius: borderRadius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  yearButtonDisabled: {
-    opacity: 0.3,
-  },
-  yearDisplay: {
-    fontSize: 28,
-    fontFamily: typography.families.bold,
-    color: colors.text,
-    minWidth: 100,
-    textAlign: 'center',
-  },
-  recurringGrid: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  recurringCard: {
-    flex: 1,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    flexDirection: 'column',
-  },
-  recurringCardWeekly: {
-    backgroundColor: '#10b98120',
-    borderWidth: 1,
-    borderColor: '#10b98140',
-  },
-  recurringCardYearly: {
-    backgroundColor: '#8b5cf620',
-    borderWidth: 1,
-    borderColor: '#8b5cf640',
-  },
-  recurringHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginBottom: spacing.xs,
-  },
-  recurringIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recurringIconWeekly: {
-    backgroundColor: '#10b981',
-  },
-  recurringIconYearly: {
-    backgroundColor: '#8b5cf6',
-  },
-  recurringLabel: {
-    fontSize: typography.sizes.sm,
-    fontFamily: typography.families.semibold,
-    color: colors.text,
-    flex: 1,
-  },
-  recurringDetail: {
-    fontSize: typography.sizes.xs,
-    fontFamily: typography.families.regular,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-    marginBottom: spacing.sm,
-  },
-  recurringAmount: {
-    fontSize: 24,
-    fontFamily: typography.families.bold,
-    color: colors.text,
-    textAlign: 'left',
-  },
-  financialStatsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  financialStatCard: {
-    width: '48.5%',
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  financialStatIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  financialStatContent: {
-    flex: 1,
-  },
-  financialStatLabel: {
-    fontSize: typography.sizes.xs,
-    fontFamily: typography.families.medium,
-    color: colors.textSecondary,
-    marginBottom: 2,
-  },
-  financialStatValue: {
-    fontSize: typography.sizes.md,
-    fontFamily: typography.families.bold,
-    color: colors.text,
   },
   quickActionsRow: {
     flexDirection: 'row',

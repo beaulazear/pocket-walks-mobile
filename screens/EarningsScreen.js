@@ -189,9 +189,7 @@ export const EarningsScreen = ({ navigation }) => {
           onPress: async () => {
             setProcessingIds(prev => [...prev, invoice.id]);
 
-            console.log('=== Marking invoice as paid:', invoice.id);
             const result = await markInvoicesPaid(invoice.id);
-            console.log('=== Mark paid result:', result);
 
             setProcessingIds(prev => prev.filter(id => id !== invoice.id));
 

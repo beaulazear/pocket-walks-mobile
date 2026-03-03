@@ -1,19 +1,36 @@
 import React, { useEffect, useRef, useContext } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useFonts, Montserrat_400Regular, Montserrat_500Medium, Montserrat_600SemiBold, Montserrat_700Bold } from '@expo-google-fonts/montserrat';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  useFonts,
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_600SemiBold,
+  DMSans_700Bold,
+  DMSans_800ExtraBold,
+} from '@expo-google-fonts/dm-sans';
+import {
+  Montserrat_400Regular,
+  Montserrat_500Medium,
+  Montserrat_600SemiBold,
+  Montserrat_700Bold,
+} from '@expo-google-fonts/montserrat';
 import * as SplashScreen from 'expo-splash-screen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoadingIndicator } from './components/LoadingIndicator';
 import { UserProvider, UserContext } from './context/UserContext';
+import { ScoopProvider } from './context/ScoopContext';
 import PushNotificationService from './services/PushNotificationService';
 import logger from './utils/logger';
 
 // Screens
+import { LandingScreen } from './screens/LandingScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { SignupScreen } from './screens/SignupScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { TodaysWalksScreen } from './screens/TodaysWalksScreen';
+import { ScheduleScreen } from './screens/ScheduleScreen';
 import { PetsScreen } from './screens/PetsScreen';
 import { PetDetailScreen } from './screens/PetDetailScreen';
 import { PetFormScreen } from './screens/PetFormScreen';
@@ -22,6 +39,10 @@ import { EarningsScreen } from './screens/EarningsScreen';
 import { AppointmentFormScreen } from './screens/AppointmentFormScreen';
 import { PetSitFormScreen } from './screens/PetSitFormScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
+
+// Scoop Screens
+import { ScoopScreen } from './screens/ScoopScreen';
+import { SweepFlowScreen } from './screens/scoop/SweepFlowScreen';
 
 // Keep splash screen visible while loading
 SplashScreen.preventAutoHideAsync();
@@ -110,12 +131,20 @@ function AppNavigator() {
       {!user ? (
         // Auth Stack
         <>
+          <Stack.Screen name="Landing" component={LandingScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Signup" component={SignupScreen} />
         </>
       ) : (
         // App Stack
         <>
+          <Stack.Screen
+            name="Schedule"
+            component={ScheduleScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
           <Stack.Screen
             name="Dashboard"
             component={DashboardScreen}
@@ -163,6 +192,24 @@ function AppNavigator() {
             component={ClientsScreen}
             options={{
               headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="Scoop"
+            component={ScoopScreen}
+            options={{
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="SweepFlow"
+            component={SweepFlowScreen}
+            options={{
+              headerShown: true,
+              title: 'Record Sweep',
+              headerBackTitle: 'Scoop',
+              animation: 'slide_from_right',
+              gestureEnabled: true,
             }}
           />
           <Stack.Screen
@@ -214,6 +261,11 @@ function AppNavigator() {
 
 export default function App() {
   const [fontsLoaded] = useFonts({
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    DMSans_800ExtraBold,
     Montserrat_400Regular,
     Montserrat_500Medium,
     Montserrat_600SemiBold,
@@ -232,11 +284,15 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <UserProvider>
-        <NavigationContainer ref={navigationRef}>
-          <AppNavigator />
-        </NavigationContainer>
-      </UserProvider>
+      <SafeAreaProvider>
+        <UserProvider>
+          <ScoopProvider>
+            <NavigationContainer ref={navigationRef}>
+              <AppNavigator />
+            </NavigationContainer>
+          </ScoopProvider>
+        </UserProvider>
+      </SafeAreaProvider>
     </ErrorBoundary>
   );
 }

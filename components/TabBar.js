@@ -1,20 +1,30 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, Clock, Dog, User, Users } from 'lucide-react-native';
+import { Calendar, Clock, Dog, User, Users, Map } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { UserContext } from '../context/UserContext';
 import { colors, spacing, typography, layout, shadows } from '../styles/theme';
 
 export const TabBar = ({ currentRoute, onNavigate }) => {
   const insets = useSafeAreaInsets();
+  const { user } = useContext(UserContext);
 
-  const tabs = [
-    { name: 'Dashboard', icon: Calendar, label: 'Overview' },
-    { name: 'Today', icon: Clock, label: 'Today' },
+  const allTabs = [
+    { name: 'Schedule', icon: Calendar, label: 'Schedule' },
     { name: 'Pets', icon: Dog, label: 'Pets' },
     { name: 'Clients', icon: Users, label: 'Clients' },
+    { name: 'Scoop', icon: Map, label: 'Scoop' },
     { name: 'Profile', icon: User, label: 'Profile' },
   ];
+
+  // Filter tabs based on user settings - only show Scoop if user has enabled it
+  const tabs = allTabs.filter(tab => {
+    if (tab.name === 'Scoop') {
+      return user?.is_scooper === true;
+    }
+    return true;
+  });
 
   const handlePress = (tabName) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

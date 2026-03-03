@@ -2,17 +2,17 @@ const IS_DEV = process.env.APP_ENV === 'development';
 
 module.exports = {
   expo: {
-    name: 'walkpocket',
+    name: 'scoopers',
     slug: 'walkpocket',
     version: '1.0.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'automatic',
-    scheme: 'walkpocket',
+    scheme: 'scoopers',
     splash: {
       image: './assets/splash.png',
       resizeMode: 'contain',
-      backgroundColor: '#ffffff'
+      backgroundColor: '#2E7D32'
     },
     assetBundlePatterns: [
       '**/*'
@@ -20,13 +20,13 @@ module.exports = {
     ios: {
       supportsTablet: false,
       bundleIdentifier: 'com.beaulazear.walkpocket',
-      buildNumber: '3',
-      displayName: 'Pocket Walks',  // Public-facing app name
+      buildNumber: '6',
+      displayName: 'Scoopers',  // Public-facing app name
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,  // Required for App Store Connect
         NSCameraUsageDescription: 'This app uses the camera to take profile photos.',
         NSPhotoLibraryUsageDescription: 'This app accesses your photo library to select profile photos.',
-        NSLocationWhenInUseUsageDescription: 'This app uses your location to provide relevant content.',
+        NSLocationWhenInUseUsageDescription: 'This app uses your location to verify you are at the block location when recording sweeps.',
         UIBackgroundModes: ['remote-notification'],
       },
       // Uncomment and configure for deep linking / universal links
@@ -38,10 +38,10 @@ module.exports = {
     android: {
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
-        backgroundColor: '#ffffff'
+        backgroundColor: '#2E7D32'
       },
       package: 'com.beaulazear.walkpocket',
-      versionCode: 3,
+      versionCode: 6,
       permissions: [
         'CAMERA',
         'READ_EXTERNAL_STORAGE',
@@ -75,6 +75,9 @@ module.exports = {
       'expo-secure-store',
       'expo-notifications',
       'expo-dev-client',
+      'expo-location',
+      'expo-image-picker',
+      '@react-native-community/datetimepicker',
     ],
     extra: {
       eas: {
