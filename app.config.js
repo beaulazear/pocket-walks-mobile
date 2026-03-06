@@ -2,7 +2,7 @@ const IS_DEV = process.env.APP_ENV === 'development';
 
 module.exports = {
   expo: {
-    name: 'scoopers',
+    name: 'Scoopers',
     slug: 'walkpocket',
     version: '1.0.0',
     orientation: 'portrait',
@@ -20,7 +20,7 @@ module.exports = {
     ios: {
       supportsTablet: false,
       bundleIdentifier: 'com.beaulazear.walkpocket',
-      buildNumber: '6',
+      buildNumber: '7',
       displayName: 'Scoopers',  // Public-facing app name
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,  // Required for App Store Connect
@@ -41,7 +41,7 @@ module.exports = {
         backgroundColor: '#2E7D32'
       },
       package: 'com.beaulazear.walkpocket',
-      versionCode: 6,
+      versionCode: 7,
       permissions: [
         'CAMERA',
         'READ_EXTERNAL_STORAGE',

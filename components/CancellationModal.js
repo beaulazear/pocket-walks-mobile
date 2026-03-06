@@ -204,21 +204,22 @@ export const CancellationModal = ({ visible, appointment, onClose, onUpdate }) =
     <Modal
       visible={visible}
       animationType="slide"
-      transparent={false}
+      transparent={true}
       onRequestClose={onClose}
     >
       <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Manage Cancellations</Text>
-          <TouchableOpacity
-            onPress={onClose}
-            hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-          >
-            <X size={24} color={theme.colors.text} pointerEvents="none" />
-          </TouchableOpacity>
-        </View>
+        <View style={styles.modalContent}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Manage Cancellations</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+            >
+              <X size={24} color={theme.colors.text} pointerEvents="none" />
+            </TouchableOpacity>
+          </View>
 
-        <ScrollView style={styles.content}>
+          <ScrollView style={styles.content}>
           <View style={styles.appointmentInfo}>
             <Text style={styles.petName}>{appointment.pet?.name || appointment.pet_name}</Text>
             {appointment.recurring ? (
@@ -326,6 +327,7 @@ export const CancellationModal = ({ visible, appointment, onClose, onUpdate }) =
             </View>
           )}
         </ScrollView>
+        </View>
       </SafeAreaView>
 
       {/* iOS Date Picker Modal */}
@@ -371,7 +373,14 @@ export const CancellationModal = ({ visible, appointment, onClose, onUpdate }) =
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    flex: 1,
     backgroundColor: theme.colors.background,
+    marginTop: 60,
+    borderTopLeftRadius: theme.borderRadius.xl,
+    borderTopRightRadius: theme.borderRadius.xl,
   },
   header: {
     flexDirection: 'row',

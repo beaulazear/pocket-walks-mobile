@@ -29,6 +29,7 @@ export const TodaysWalksScreen = ({ navigation, hideHeader = false, headerCompon
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [todayEarnings, setTodayEarnings] = useState(0);
+  const [completedCount, setCompletedCount] = useState(0);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [nextPetSit, setNextPetSit] = useState(null);
@@ -140,6 +141,26 @@ export const TodaysWalksScreen = ({ navigation, hideHeader = false, headerCompon
       ?.reduce((total, invoice) => total + (invoice.compensation || 0), 0) || 0;
 
     setTodayEarnings(totalEarnings);
+
+    // Calculate completed count (completed + cancelled for today)
+    const appointmentsCompletedToday = user.invoices
+      ?.filter(invoice => {
+        if (!invoice.date_completed) return false;
+        const invoiceDate = invoice.date_completed.slice(0, 10);
+        return invoiceDate === today && !invoice.cancelled;
+      })
+      ?.length || 0;
+
+    const appointmentsCancelledToday = user.appointments
+      .filter(appointment => {
+        return appointment.cancellations?.some(cancellation => {
+          const cancelDate = cancellation.date.split('T')[0];
+          return cancelDate === today;
+        });
+      })
+      .length || 0;
+
+    setCompletedCount(appointmentsCompletedToday + appointmentsCancelledToday);
   };
 
   // Filter pet sits active today
@@ -403,6 +424,10 @@ export const TodaysWalksScreen = ({ navigation, hideHeader = false, headerCompon
                 <Text style={styles.statLabel}>Walks</Text>
               </View>
               <View style={styles.statBox}>
+                <Text style={styles.statValue}>{completedCount}</Text>
+                <Text style={styles.statLabel}>Completed</Text>
+              </View>
+              <View style={styles.statBox}>
                 {petSits.length > 0 ? (
                   <>
                     <Text style={styles.statValue}>{petSits.length}</Text>
@@ -581,7 +606,7 @@ const styles = StyleSheet.create({
   statBox: {
     flex: 1,
     backgroundColor: theme.colors.white,
-    padding: 12,
+    padding: 8,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',

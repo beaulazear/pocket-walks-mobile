@@ -8,6 +8,8 @@ import {
   Modal,
   ScrollView,
   ActivityIndicator,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { CheckCircle, X, Plus, Minus, DollarSign } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -110,7 +112,13 @@ export const CompletionModal = ({ visible, appointment, user, onComplete, onClos
             </View>
           </View>
 
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.content}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps='handled'
+          >
+            <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+              <View>
             {/* Duration Selector */}
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Duration</Text>
@@ -180,6 +188,9 @@ export const CompletionModal = ({ visible, appointment, user, onComplete, onClos
                   placeholder="0.00"
                   placeholderTextColor={theme.colors.textSecondary}
                   keyboardType="decimal-pad"
+                  returnKeyType="done"
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                  blurOnSubmit={true}
                   editable={!isSubmitting}
                 />
               </View>
@@ -215,6 +226,8 @@ export const CompletionModal = ({ visible, appointment, user, onComplete, onClos
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
             </View>
+              </View>
+            </TouchableWithoutFeedback>
           </ScrollView>
         </View>
       </View>
